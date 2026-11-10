@@ -30,14 +30,25 @@ jobs:
         run: sdkmanager 'platforms;android-35' 'build-tools;35.0.0'
       - name: Test, lint og APK
         run: bash ./gradlew --no-daemon testDebugUnitTest lintDebug assembleDebug
+      - name: Kontroller APK-signaturen
+        run: $ANDROID_HOME/build-tools/35.0.0/apksigner verify --verbose app/build/outputs/apk/debug/app-debug.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Matlager-debug-apk
+          path: app/build/outputs/apk/debug/app-debug.apk
       - name: Tilgang til Android-emulator
-        run: sudo setfacl -m u:runner:rw /dev/kvm
+        run: |
+          sudo setfacl -m u:runner:rw /dev/kvm
+          # Only disposable CI runner tools; this app does not use .NET or the NDK.
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android/sdk/ndk
+          df -h /
       - name: Integrasjonstester pa Android 35
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 35
           target: google_apis
           arch: x86_64
+          disk-size: 2G
           disable-animations: true
           script: |
             bash ./gradlew --no-daemon connectedDebugAndroidTest
@@ -46,11 +57,6 @@ jobs:
             mkdir -p app/build/screenshots
             adb shell screencap -p /sdcard/matlager-home.png
             adb pull /sdcard/matlager-home.png app/build/screenshots/matlager-home.png
-      - uses: actions/upload-artifact@v4
-        if: success()
-        with:
-          name: Matlager-debug-apk
-          path: app/build/outputs/apk/debug/app-debug.apk
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -62,3 +68,4 @@ jobs:
             app/build/outputs/androidTest-results/
             app/build/screenshots/
             app/schemas/
+
