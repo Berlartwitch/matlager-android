@@ -17,11 +17,35 @@ jobs:
           distribution: temurin
           java-version: '17'
       - uses: android-actions/setup-android@v3
+        with:
+          packages: platform-tools
+          log-accepted-android-sdk-licenses: false
       - uses: gradle/actions/setup-gradle@v4
+      - name: Behold signeringsnokkel for testappen
+        uses: actions/cache@v4
+        with:
+          path: ~/.android/debug.keystore
+          key: matlager-debug-keystore-v1
       - name: Android SDK
         run: sdkmanager 'platforms;android-35' 'build-tools;35.0.0'
       - name: Test, lint og APK
         run: bash ./gradlew --no-daemon testDebugUnitTest lintDebug assembleDebug
+      - name: Tilgang til Android-emulator
+        run: sudo setfacl -m u:runner:rw /dev/kvm
+      - name: Integrasjonstester pa Android 35
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          disable-animations: true
+          script: |
+            bash ./gradlew --no-daemon connectedDebugAndroidTest
+            adb shell am start -n no.berlar.matlager/.MainActivity
+            adb shell sleep 3
+            mkdir -p app/build/screenshots
+            adb shell screencap -p /sdcard/matlager-home.png
+            adb pull /sdcard/matlager-home.png app/build/screenshots/matlager-home.png
       - uses: actions/upload-artifact@v4
         if: success()
         with:
@@ -34,3 +58,7 @@ jobs:
           path: |
             app/build/reports/tests/
             app/build/reports/lint-results-debug.*
+            app/build/reports/androidTests/
+            app/build/outputs/androidTest-results/
+            app/build/screenshots/
+            app/schemas/
