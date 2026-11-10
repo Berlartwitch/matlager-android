@@ -1,0 +1,61 @@
+package no.berlar.matlager.reminders
+
+import android.Manifest
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.os.Build
+import androidx.core.app.NotificationCompat
+import androidx.core.content.ContextCompat
+import androidx.work.*
+import no.berlar.matlager.MainActivity
+import no.berlar.matlager.MatlagerApplication
+import no.berlar.matlager.R
+import no.berlar.matlager.data.DateKind
+import java.time.LocalDate
+import java.util.concurrent.TimeUnit
+
+class ReminderWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
+    override suspend fun doWork(): Result {
+        val app = applicationContext as MatlagerApplication
+        val settings = app.repository.dao.settings() ?: return Result.success()
+        if (!settings.reminders) return Result.success()
+        if (Build.VERSION.SDK_INT >= 33 && ContextCompat.checkSelfPermission(app, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) return Result.success()
+        return try {
+            val today = LocalDate.now().toEpochDay()
+            val inventory = app.repository.dao.snapshot()
+            val due = inventory.batches.filter { it.dateEpochDay <= today + settings.warningDays }
+            val manager = app.getSystemService(NotificationManager::class.java)
+            manager.createNotificationChannel(NotificationChannel(CHANNEL, "Holdbarhet", NotificationManager.IMPORTANCE_DEFAULT))
+            if (due.isEmpty()) { manager.cancel(110); return Result.success() }
+            val intent = Intent(app, MainActivity::class.java).putExtra("show_expiry", true)
+            val pending = PendingIntent.getActivity(app, 110, intent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+            val count = due.sumOf { it.quantity.toLong() }
+            val summary = due.sortedBy { it.dateEpochDay }.take(5).joinToString("\n") { batch ->
+                val product = inventory.products.first { it.id == batch.productId }
+                "${product.name}: ${DateKind.parse(batch.dateKind).label.lowercase()} ${LocalDate.ofEpochDay(batch.dateEpochDay)}"
+            }
+            manager.notify(110, NotificationCompat.Builder(app, CHANNEL).setSmallIcon(R.drawable.ic_matlager)
+                .setContentTitle("$count varer bør sjekkes")
+                .setContentText("Se varer med passert dato eller dato innen ${settings.warningDays} dager.")
+                .setStyle(NotificationCompat.BigTextStyle().bigText(summary)).setContentIntent(pending).setAutoCancel(true).build())
+            Result.success()
+        } catch (e: kotlinx.coroutines.CancellationException) { throw e }
+        catch (_: Exception) { Result.retry() }
+    }
+
+    companion object {
+        private const val CHANNEL = "expiry"
+        fun schedule(context: Context) {
+            WorkManager.getInstance(context).enqueueUniquePeriodicWork("matlager-expiry", ExistingPeriodicWorkPolicy.KEEP,
+                PeriodicWorkRequestBuilder<ReminderWorker>(24, TimeUnit.HOURS).build())
+        }
+        fun checkNow(context: Context) {
+            WorkManager.getInstance(context).enqueueUniqueWork("matlager-expiry-now", ExistingWorkPolicy.REPLACE,
+                OneTimeWorkRequestBuilder<ReminderWorker>().build())
+        }
+    }
+}

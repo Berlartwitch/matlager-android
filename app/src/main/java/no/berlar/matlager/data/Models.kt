@@ -1,0 +1,111 @@
+package no.berlar.matlager.data
+
+import androidx.room.*
+import java.time.LocalDate
+import java.util.UUID
+
+fun newId(): String = UUID.randomUUID().toString()
+
+enum class DateKind(val label: String) {
+    BEST_BEFORE("Best før"), USE_BY("Siste forbruksdag");
+    companion object {
+        fun parse(value: String): DateKind = entries.firstOrNull { it.name == value || it.label.equals(value, true) }
+            ?: throw IllegalArgumentException("Ukjent datotype: $value")
+    }
+}
+
+@Entity(tableName = "areas", indices = [Index(value = ["name"], unique = true)])
+data class Area(@PrimaryKey val id: String = newId(), val name: String)
+
+@Entity(tableName = "locations", foreignKeys = [ForeignKey(
+    entity = Area::class, parentColumns = ["id"], childColumns = ["areaId"], onDelete = ForeignKey.RESTRICT
+)], indices = [Index("areaId"), Index(value = ["areaId", "name"], unique = true)])
+data class Location(@PrimaryKey val id: String = newId(), val areaId: String, val name: String)
+
+@Entity(tableName = "products", foreignKeys = [ForeignKey(
+    entity = Location::class, parentColumns = ["id"], childColumns = ["preferredLocationId"], onDelete = ForeignKey.SET_NULL
+)], indices = [Index(value = ["barcode"], unique = true), Index("preferredLocationId")])
+data class Product(
+    @PrimaryKey val id: String = newId(),
+    val barcode: String,
+    val name: String,
+    val imageFile: String? = null,
+    val defaultDateKind: String = DateKind.BEST_BEFORE.name,
+    val preferredLocationId: String? = null
+)
+
+@Entity(tableName = "batches", foreignKeys = [
+    ForeignKey(entity = Product::class, parentColumns = ["id"], childColumns = ["productId"], onDelete = ForeignKey.RESTRICT),
+    ForeignKey(entity = Location::class, parentColumns = ["id"], childColumns = ["locationId"], onDelete = ForeignKey.RESTRICT)
+], indices = [Index("productId"), Index("locationId"), Index("dateEpochDay")])
+data class Batch(
+    @PrimaryKey val id: String = newId(),
+    val productId: String,
+    val quantity: Int,
+    val dateKind: String,
+    val dateEpochDay: Long,
+    val locationId: String,
+    val notes: String = "",
+    val createdAt: Long = System.currentTimeMillis()
+)
+
+@Entity(tableName = "undo_withdrawal")
+data class UndoWithdrawal(@PrimaryKey val id: Int = 1, val payload: String)
+
+@Entity(tableName = "settings")
+data class AppSettings(@PrimaryKey val id: Int = 1, val theme: String = "SYSTEM", val reminders: Boolean = false, val warningDays: Int = 7)
+
+/** Retained after consumption/deletion so reimporting an old CSV cannot resurrect stock. */
+@Entity(tableName = "seen_batches")
+data class SeenBatch(@PrimaryKey val id: String)
+
+data class Inventory(
+    val areas: List<Area> = emptyList(),
+    val locations: List<Location> = emptyList(),
+    val products: List<Product> = emptyList(),
+    val batches: List<Batch> = emptyList(),
+    val undo: UndoWithdrawal? = null,
+    val settings: AppSettings = AppSettings(),
+    val seenBatchIds: List<String> = emptyList()
+) {
+    fun locationName(id: String?): String {
+        val location = locations.firstOrNull { it.id == id } ?: return "Velg lagerplass"
+        return listOfNotNull(areas.firstOrNull { it.id == location.areaId }?.name, location.name).joinToString(" / ")
+    }
+    fun stock(productId: String) = batches.filter { it.productId == productId }
+    fun total(productId: String): Long = stock(productId).sumOf { it.quantity.toLong() }
+}
+
+/** Shared by validation, the repository and tests. No date is inherited from a product. */
+object StockRules {
+    const val MAX_QUANTITY = 1_000_000
+    fun barcode(value: String): String {
+        val normalized = value.trim().replace(" ", "")
+        require(normalized.length in 1..128 && normalized.none { it.isISOControl() }) { "Skriv en gyldig strekkode." }
+        // UPC-A and its EAN-13 representation are the same product.
+        return if (normalized.length == 12 && normalized.all { it.isDigit() }) "0$normalized" else normalized
+    }
+    fun name(value: String): String = value.trim().also {
+        require(it.isNotEmpty() && it.length <= 200) { "Navnet må ha 1–200 tegn." }
+    }
+    fun quantity(value: Int) {
+        require(value in 1..MAX_QUANTITY) { "Antall må være mellom 1 og $MAX_QUANTITY." }
+    }
+    fun date(value: Long) {
+        require(value in LocalDate.of(1900, 1, 1).toEpochDay()..LocalDate.of(2200, 12, 31).toEpochDay()) { "Velg en gyldig dato." }
+    }
+    fun checkedAdd(current: Int, added: Int): Int = Math.addExact(current, added).also(::quantity)
+
+    /** Exact withdrawal allocation, earliest date first. Never partially fulfils an invalid request. */
+    fun withdrawal(batches: List<Batch>, count: Int): List<Batch> {
+        quantity(count)
+        require(batches.sumOf { it.quantity.toLong() } >= count) { "Det er ikke så mange varer på lager." }
+        var remaining = count
+        return batches.sortedWith(compareBy<Batch> { it.dateEpochDay }.thenBy { it.createdAt }.thenBy { it.id })
+            .mapNotNull { batch ->
+                val taken = minOf(remaining, batch.quantity)
+                remaining -= taken
+                if (taken > 0) batch.copy(quantity = taken) else null
+            }
+    }
+}

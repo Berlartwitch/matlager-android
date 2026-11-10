@@ -1,2 +1,88 @@
-# matlager-android
-Matlager – lokal Android-app med strekkodeskanning, hyller og datokontroll.
+# Matlager – Android
+
+En norsk app for matlager: scan strekkoden, velg dato og antall, og legg varen på en navngitt hylle. Data ligger lokalt på telefonen. Ingen konto eller abonnement.
+
+**Leveransestatus:** Kildekode, Gradle-wrapper, Android-prosjekt, tester og byggeskript er inkludert. APK-bygg og Android-testene er **ikke kjørt** i leveringsmiljøet, som mangler Java og Android SDK og ikke kan laste dem ned. Dette er derfor et implementert prosjekt som må bygges og prøves på telefon før det kan regnes som ferdig verifisert. Se [TESTSTATUS.md](TESTSTATUS.md).
+
+## Åpne og bygge
+
+1. Installer [Android Studio](https://developer.android.com/studio).
+2. Pakk ut ZIP-filen. Velg **Open** og åpne mappen `Matlager` (mappen med `settings.gradle.kts`).
+3. La Gradle synkronisere. Installer **Android SDK Platform 35** og **Build Tools 35.0.0** hvis Studio ber om det. Bruk Gradle JDK **17 eller 21**.
+4. Koble til en Android-telefon med USB-feilsøking, eller start en emulator. Velg **Run app**.
+5. For en installerbar APK: kjør `gradlew.bat assembleDebug` i prosjektmappen. Filen ligger i `app/build/outputs/apk/debug/app-debug.apk`.
+
+På Windows kan du også høyreklikke `Bygg-APK.ps1` og velge **Kjør med PowerShell**, eller kjøre `./Bygg-APK.ps1` i en PowerShell-terminal. Skriptet bruker Android Studios Java og SDK, kjører enhetstester og lint, bygger APK og kopierer den til `Matlager-debug.apk`.
+
+På macOS/Linux: `bash ./gradlew testDebugUnitTest lintDebug assembleDebug`.
+
+**Første bygg krever nett for å hente byggeverktøy og biblioteker. Selve appen er laget for å virke uten nett, også første strekkodeskanning.** Minimum Android 8.0 (API 26).
+
+For å installere APK manuelt: overfør den til telefonen, åpne filen og tillat installering fra den aktuelle filbehandleren når Android ber om det. En debug-APK er til lokal utprøving. Videre oppdateringer må signeres med samme nøkkel for å kunne installeres over den gamle appen.
+
+## Bruk
+
+1. Åpne **Hyller** → **Ny hylle**. Lag for eksempel området Matbod og Hylle 1.
+2. Velg **Scan vare**, eller skriv strekkoden manuelt.
+3. Første gang: legg inn navn, eventuelt bilde, datotype, dato, antall og hylle.
+4. Neste gang huskes navn, bilde, datotype og sist brukte hylle. **Datoen er alltid tom ved en ny registrering.**
+5. Åpne produktet for å se varegruppene. **Ta ut** foreslår eldste dato først. Du kan også velge en bestemt varegruppe.
+6. **Angre siste uttak** legger tilbake akkurat de enhetene som ble trukket fra. Det siste uttaket kan også angres etter at appen er lukket og åpnet.
+7. **Endre / flytt** på en varegruppe endrer antall, dato, kommentar eller hylle. Den flytter hele varegruppen.
+
+## Funksjoner i koden
+
+- CameraX + innebygd ML Kit-modell for EAN-13, EAN-8, UPC-A, UPC-E og Code 128. Kameratillatelse, lys og manuell kode.
+- Separat produktregister og beholdning i Room. Strekkoden er unik. UPC-A og tilsvarende EAN-13 normaliseres til samme kode.
+- Flere datoer og hyller for samme produkt; antall summeres i oversikten.
+- Transaksjonelle uttak som avviser for store eller negative antall. Nullbeholdning fjernes; produktet beholdes.
+- Endring av navn, bilde og standardvalg. Endring og sletting av varegrupper. Tomme produkter kan slettes fra registeret.
+- Egne områder og hyller, navneendring, sletting av tomme plasser og hyllefilter.
+- Søk på produktnavn, strekkode og hylle. Sortering etter navn, dato, plass og antall.
+- Datovisning for passert dato, 7 dager, 30 dager og over 30 dager. Best før og siste forbruksdag er separate verdier.
+- Lys modus, mørk modus og telefonens tema.
+- Daglig bakgrunnskontroll med WorkManager og justerbar grense på 1–365 dager. Android kan forsinke varsler ved batterisparing.
+- Bilder fra kamera eller galleri kopieres til appens private lagring. Bildestørrelse reduseres og EXIF-rotasjon brukes.
+- CSV-eksport/import og full ZIP-sikkerhetskopi med bilder, innstillinger, beholdning, registre og siste angremulighet.
+
+## CSV og sikkerhetskopier
+
+CSV er UTF-8 med BOM, semikolon, siterte felt og ISO-datoer (`2027-06-15`). Ledende nuller i strekkoder beskyttes med apostrof. Tekst som kan tolkes som Excel-formler, escapes. CSV bruker disse kolonnene i rekkefølge:
+
+`varegruppe_id;strekkode;produktnavn;antall;datotype;dato;omrade;hylle;kommentar;registrert_ms`
+
+Importer en fil eksportert fra Matlager, eller bruk nøyaktig disse overskriftene. Importen er tillegg, ikke en oppdatering av eksisterende rader. Bevar `varegruppe_id` ved vanlig eksport/import. Tidligere brukte ID-er huskes selv etter at varen er brukt opp; import av en gammel fil skal ikke gjenopplive forbrukte varer. Identiske rader kontrolleres også. Nye varer bør normalt registreres i appen.
+
+CSV inneholder aktiv beholdning. Bilder, tomme produkter, tomme hyller og innstillinger følger bare med den fulle sikkerhetskopien. En vilkårlig eksisterende Excel-liste kan ikke importeres direkte uten å tilpasses kolonnene.
+
+ZIP-sikkerhetskopien inneholder en konsistent, versjonert JSON-eksport av hele det logiske databaseinnholdet og bildene. Dette unngår å kopiere en åpen SQLite/WAL-fil. Gjenoppretting validerer filen først, viser en bekreftelse, kopierer bilder med nye filnavn og erstatter data i én databasetransaksjon. Gamle data beholdes hvis validering eller transaksjon feiler. Maksimal utpakket størrelse er 300 MB; CSV-grensen er 10 MB.
+
+Sikkerhetskopier er vanlige ZIP-filer uten kryptering. Lagre dem der du selv vil oppbevare dem. Avinstallering fjerner lokale data; ta backup før telefonbytte.
+
+## Kode og videre utvikling
+
+| Mappe | Innhold |
+| --- | --- |
+| `app/src/main/java/no/berlar/matlager/data` | Entiteter, Room, regler, import/eksport og bilder |
+| `app/src/main/java/no/berlar/matlager/ui` | Compose-skjermer og ViewModel |
+| `app/src/main/java/no/berlar/matlager/reminders` | Daglige påminnelser |
+| `app/src/test` | JVM-tester for uttaksregler, CSV og sikkerhetskopiformat |
+| `app/src/androidTest` | Room-, transaksjons-, import-, backup- og persistensintegrasjonstester |
+| `.github/workflows/android.yml` | Valgfritt bygg av APK og test-/lint-rapporter i GitHub Actions |
+
+Teknologi: Kotlin 2.1.20, AGP 8.9.2, Gradle 8.11.1, Compose BOM 2025.04.01, Room 2.7.1, CameraX 1.4.2, ML Kit 17.3.0 og WorkManager 2.10.1. Versjonene er festet for et forutsigbart første bygg.
+
+Room-skjemaer genereres til `app/schemas` ved første bygg. Ta dem inn i versjonskontroll før senere databaseendringer. Øk databaseversjonen og lag migreringer; ikke bruk destruktiv migrering. UUID-er for produkter, hyller og varegrupper gir et utgangspunkt for senere synkronisering. Nettverk, kontoer, konfliktløsing og synkronisering er ikke implementert i denne versjonen.
+
+Prosjektet er ikke publisert til GitHub eller Google Play. GitHub-arbeidsflyten kjører bare dersom du selv legger prosjektet i et repo og starter den eller pusher kode.
+
+## Tester
+
+```text
+gradlew.bat testDebugUnitTest lintDebug assembleDebug
+gradlew.bat connectedDebugAndroidTest
+```
+
+Siste kommando krever tilkoblet telefon eller emulator. Se teststatus og telefonkontroll i `TESTSTATUS.md`.
+
+Dokumentasjon: [AGP og JDK/Gradle](https://developer.android.com/build/releases/agp-8-9-0-release-notes), [ML Kit offline-skanning](https://developers.google.com/ml-kit/vision/barcode-scanning/android), [Room](https://developer.android.com/jetpack/androidx/releases/room), [Compose BOM](https://android-developers.googleblog.com/2025/04/whats-new-in-jetpack-compose-april-25.html), [CameraX](https://developer.android.com/jetpack/androidx/releases/camera), [WorkManager](https://developer.android.com/jetpack/androidx/releases/work).

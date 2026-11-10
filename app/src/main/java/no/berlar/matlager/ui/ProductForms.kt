@@ -1,0 +1,131 @@
+package no.berlar.matlager.ui
+
+import android.Manifest
+import android.content.pm.PackageManager
+import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.dp
+import androidx.core.content.ContextCompat
+import no.berlar.matlager.data.*
+
+@Composable fun PhotoControls(model: MatlagerViewModel, name: String?, changed: (String?) -> Unit) {
+    val context = LocalContext.current
+    var cameraUri by rememberSaveable { mutableStateOf<String?>(null) }
+    val camera = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { success ->
+        if (success) cameraUri?.let { model.importPhoto(Uri.parse(it)) { filename -> changed(filename) } }
+    }
+    fun openCamera() {
+        try { val uri = model.photos.cameraUri(); cameraUri = uri.toString(); camera.launch(uri) }
+        catch (_: Exception) { model.notify("Kunne ikke åpne kameraet. Velg et bilde fra galleriet.") }
+    }
+    val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { allowed ->
+        if (allowed) openCamera() else model.notify("Kameratilgang ble ikke gitt. Du kan velge fra galleriet.")
+    }
+    val gallery = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+        if (uri != null) model.importPhoto(uri) { changed(it) }
+    }
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        ProductImage(null, model, Modifier.size(110.dp), imageName = name)
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedButton({
+                if (ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) openCamera()
+                else permission.launch(Manifest.permission.CAMERA)
+            }) { Icon(Icons.Outlined.PhotoCamera, null); Spacer(Modifier.width(6.dp)); Text("Ta bilde") }
+            OutlinedButton({ gallery.launch("image/*") }) { Text("Velg bilde") }
+        }
+        if (name != null) TextButton({ changed(null) }) { Text("Fjern bilde") }
+    }
+}
+
+@Composable fun AddScreen(model: MatlagerViewModel, data: Inventory, barcode: String) {
+    val existing = data.products.firstOrNull { it.barcode == barcode }
+    var name by rememberSaveable(barcode) { mutableStateOf(existing?.name ?: "") }
+    var image by rememberSaveable(barcode) { mutableStateOf(existing?.imageFile) }
+    var count by rememberSaveable(barcode) { mutableStateOf("1") }
+    var kind by rememberSaveable(barcode) { mutableStateOf(existing?.defaultDateKind ?: DateKind.BEST_BEFORE.name) }
+    // Intentionally blank for each scan, including previously registered products.
+    var date by rememberSaveable(barcode) { mutableStateOf<Long?>(null) }
+    var location by rememberSaveable(barcode) { mutableStateOf(existing?.preferredLocationId) }
+    var notes by rememberSaveable(barcode) { mutableStateOf("") }
+    var newPlace by remember { mutableStateOf(false) }
+    var error by remember { mutableStateOf<String?>(null) }
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).imePadding().padding(20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        Text(if (existing == null) "Nytt produkt" else "Produktet er gjenkjent", style = MaterialTheme.typography.titleLarge)
+        Text("Strekkode: $barcode", style = MaterialTheme.typography.bodySmall)
+        OutlinedTextField(name, { if (it.length <= 200) name = it }, Modifier.fillMaxWidth(), label = { Text("Produktnavn") }, singleLine = true)
+        PhotoControls(model, image) { image = it }
+        OutlinedTextField(count, { if (it.length <= 7 && it.all(Char::isDigit)) count = it }, Modifier.fillMaxWidth(),
+            label = { Text("Antall") }, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
+        SelectField("Datotype", kind, DateKind.entries.map { it.name to it.label }) { kind = it }
+        DateInput(date) { date = it }
+        SelectField("Lagerplass", location, data.locations.map { it.id to data.locationName(it.id) }) { location = it }
+        TextButton({ newPlace = true }) { Icon(Icons.Outlined.Add, null); Text("Opprett ny hylle") }
+        OutlinedTextField(notes, { if (it.length <= 4000) notes = it }, Modifier.fillMaxWidth(), label = { Text("Kommentar (valgfritt)") }, minLines = 2)
+        error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+        Button({
+            val quantity = count.toIntOrNull()
+            error = when {
+                name.isBlank() -> "Skriv produktnavnet."
+                quantity == null || quantity !in 1..StockRules.MAX_QUANTITY -> "Skriv et antall mellom 1 og ${StockRules.MAX_QUANTITY}."
+                date == null -> "Velg datoen som står på denne pakken."
+                data.locations.none { it.id == location } -> "Velg eller opprett en lagerplass."
+                else -> null
+            }
+            if (error == null) model.save(barcode, name, image, DateKind.parse(kind), requireNotNull(location), requireNotNull(date), requireNotNull(quantity), notes)
+        }, Modifier.fillMaxWidth().heightIn(min = 60.dp), enabled = !model.busy) { Text("Lagre på lager") }
+    }
+    if (newPlace) QuickLocationDialog(model, data, { newPlace = false }) { location = it; newPlace = false }
+}
+
+@Composable fun EditProductDialog(model: MatlagerViewModel, data: Inventory, product: Product, dismiss: () -> Unit) {
+    var name by rememberSaveable { mutableStateOf(product.name) }
+    var image by rememberSaveable { mutableStateOf(product.imageFile) }
+    var kind by rememberSaveable { mutableStateOf(product.defaultDateKind) }
+    var location by rememberSaveable { mutableStateOf(product.preferredLocationId) }
+    AlertDialog(onDismissRequest = dismiss, title = { Text("Endre produkt") }, text = {
+        Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            OutlinedTextField(name, { if (it.length <= 200) name = it }, label = { Text("Navn") }, singleLine = true)
+            PhotoControls(model, image) { image = it }
+            SelectField("Standard datotype", kind, DateKind.entries.map { it.name to it.label }) { kind = it }
+            SelectField("Foretrukket hylle", location, data.locations.map { it.id to data.locationName(it.id) }) { location = it }
+        }
+    }, confirmButton = { TextButton({ model.run("Produktet er oppdatert", after = dismiss) {
+        model.repo.editProduct(product.copy(name = name, imageFile = image, defaultDateKind = kind, preferredLocationId = location))
+    } }, enabled = !model.busy && name.isNotBlank()) { Text("Lagre") } },
+        dismissButton = { TextButton(dismiss, enabled = !model.busy) { Text("Avbryt") } })
+}
+
+@Composable fun EditBatchDialog(model: MatlagerViewModel, data: Inventory, batch: Batch, dismiss: () -> Unit) {
+    var count by rememberSaveable { mutableStateOf(batch.quantity.toString()) }
+    var kind by rememberSaveable { mutableStateOf(batch.dateKind) }
+    var date by rememberSaveable { mutableLongStateOf(batch.dateEpochDay) }
+    var location by rememberSaveable { mutableStateOf(batch.locationId) }
+    var notes by rememberSaveable { mutableStateOf(batch.notes) }
+    AlertDialog(onDismissRequest = dismiss, title = { Text("Endre eller flytt varer") }, text = {
+        Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            OutlinedTextField(count, { if (it.length <= 7 && it.all(Char::isDigit)) count = it }, label = { Text("Antall") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
+            SelectField("Datotype", kind, DateKind.entries.map { it.name to it.label }) { kind = it }
+            DateInput(date) { date = it }
+            SelectField("Lagerplass", location, data.locations.map { it.id to data.locationName(it.id) }) { location = it }
+            OutlinedTextField(notes, { if (it.length <= 4000) notes = it }, label = { Text("Kommentar") })
+        }
+    }, confirmButton = { TextButton({ model.run("Varene er oppdatert", after = dismiss) {
+        model.repo.editBatch(batch.copy(quantity = requireNotNull(count.toIntOrNull()), dateKind = kind,
+            dateEpochDay = date, locationId = location, notes = notes))
+    } }, enabled = !model.busy && (count.toIntOrNull() ?: 0) in 1..StockRules.MAX_QUANTITY) { Text("Lagre") } },
+        dismissButton = { TextButton(dismiss, enabled = !model.busy) { Text("Avbryt") } })
+}

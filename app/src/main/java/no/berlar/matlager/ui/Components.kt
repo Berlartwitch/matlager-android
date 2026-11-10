@@ -1,0 +1,92 @@
+package no.berlar.matlager.ui
+
+import android.app.DatePickerDialog
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import coil.compose.AsyncImage
+import no.berlar.matlager.data.*
+import java.time.LocalDate
+import java.time.format.DateTimeFormatter
+
+val dateFormat: DateTimeFormatter = DateTimeFormatter.ofPattern("dd.MM.yyyy")
+fun formattedDate(day: Long) = LocalDate.ofEpochDay(day).format(dateFormat)
+
+@Composable fun ProductImage(product: Product?, model: MatlagerViewModel, modifier: Modifier = Modifier, imageName: String? = product?.imageFile) {
+    Box(modifier.size(64.dp).clip(RoundedCornerShape(16.dp)).background(MaterialTheme.colorScheme.surfaceVariant), contentAlignment = Alignment.Center) {
+        Icon(Icons.Outlined.Inventory2, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+        if (imageName != null) AsyncImage(model.photos.file(imageName), contentDescription = product?.name ?: "Produktbilde",
+            contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+    }
+}
+
+@Composable fun DateBadge(batch: Batch, today: Long, days: Int = 7) {
+    val delta = batch.dateEpochDay - today
+    val (background, foreground) = when {
+        delta < 0 -> Color(0xFFFFDAD6) to Color(0xFF8F1D18)
+        delta <= days -> Color(0xFFFFE8A3) to Color(0xFF5A4300)
+        else -> Color(0xFFD8EDD5) to Color(0xFF234C2C)
+    }
+    Surface(color = background, contentColor = foreground, shape = RoundedCornerShape(8.dp)) {
+        Text("${DateKind.parse(batch.dateKind).label} ${formattedDate(batch.dateEpochDay)}",
+            Modifier.padding(horizontal = 10.dp, vertical = 6.dp), style = MaterialTheme.typography.labelMedium)
+    }
+}
+
+@Composable fun EmptyState(title: String, text: String, button: String? = null, action: () -> Unit = {}) {
+    Column(Modifier.fillMaxWidth().padding(vertical = 36.dp, horizontal = 20.dp), horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Icon(Icons.Outlined.Inventory2, null, Modifier.size(48.dp), tint = MaterialTheme.colorScheme.primary)
+        Text(title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
+        Text(text, style = MaterialTheme.typography.bodyMedium)
+        if (button != null) Button(action, Modifier.heightIn(min = 52.dp)) { Text(button) }
+    }
+}
+
+@Composable fun SelectField(label: String, selected: String?, options: List<Pair<String, String>>, onSelect: (String) -> Unit) {
+    var expanded by remember { mutableStateOf(false) }
+    Column {
+        Text(label, style = MaterialTheme.typography.labelLarge)
+        Box {
+            OutlinedButton({ expanded = true }, Modifier.fillMaxWidth().heightIn(min = 54.dp)) {
+                Text(options.firstOrNull { it.first == selected }?.second ?: "Velg …", Modifier.weight(1f))
+                Icon(Icons.Outlined.ExpandMore, null)
+            }
+            DropdownMenu(expanded, { expanded = false }, Modifier.heightIn(max = 340.dp)) {
+                options.forEach { (id, text) -> DropdownMenuItem(text = { Text(text) }, onClick = { onSelect(id); expanded = false }) }
+            }
+        }
+    }
+}
+
+@Composable fun DateInput(value: Long?, onChange: (Long) -> Unit) {
+    val context = LocalContext.current
+    OutlinedButton(onClick = {
+        val initial = value?.let(LocalDate::ofEpochDay) ?: LocalDate.now()
+        DatePickerDialog(context, { _, year, month, day -> onChange(LocalDate.of(year, month + 1, day).toEpochDay()) },
+            initial.year, initial.monthValue - 1, initial.dayOfMonth).apply {
+                datePicker.minDate = LocalDate.of(1900, 1, 1).atStartOfDay(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli()
+                datePicker.maxDate = LocalDate.of(2200, 12, 31).atStartOfDay(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli()
+            }.show()
+    }, modifier = Modifier.fillMaxWidth().heightIn(min = 54.dp)) {
+        Icon(Icons.Outlined.CalendarMonth, null); Spacer(Modifier.width(8.dp))
+        Text(value?.let(::formattedDate) ?: "Velg dato på pakken")
+    }
+}
+
+@Composable fun ConfirmDialog(title: String, text: String, confirm: String = "Bekreft", dismiss: () -> Unit, action: () -> Unit) {
+    AlertDialog(onDismissRequest = dismiss, title = { Text(title) }, text = { Text(text) },
+        confirmButton = { TextButton(action) { Text(confirm) } }, dismissButton = { TextButton(dismiss) { Text("Avbryt") } })
+}
