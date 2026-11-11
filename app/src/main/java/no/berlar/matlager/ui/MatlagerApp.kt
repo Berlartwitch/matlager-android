@@ -23,6 +23,10 @@ import kotlinx.coroutines.delay
     val snackbar = remember { SnackbarHostState() }
     var today by remember { mutableLongStateOf(LocalDate.now().toEpochDay()) }
     LaunchedEffect(Unit) { model.events.collect { snackbar.showSnackbar(it) } }
+    LaunchedEffect(model.page) {
+        // A previous success message must not cover Save on the next entry form.
+        if (model.page is Page.Add || model.page is Page.Scan) snackbar.currentSnackbarData?.dismiss()
+    }
     LaunchedEffect(Unit) { while (true) { today = LocalDate.now().toEpochDay(); delay(30_000) } }
     BackHandler(enabled = model.page != Page.Home) { model.back() }
     MatlagerTheme(data.settings.theme) {

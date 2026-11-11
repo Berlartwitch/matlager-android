@@ -43,10 +43,14 @@ class RegistrationUiTest {
     }
     private fun save() {
         Espresso.closeSoftKeyboard()
-        screen.onNodeWithText("Lagre på lager").performScrollTo().performClick()
+        screen.onNodeWithText("Lagre på lager").performScrollTo().assertIsEnabled().performClick()
     }
     private fun waitForDetails() {
-        screen.waitUntil(10_000) { screen.onAllNodesWithText("stk på lager", substring = true).fetchSemanticsNodes().isNotEmpty() }
+        try {
+            screen.waitUntil(10_000) { screen.onAllNodesWithText("stk på lager", substring = true).fetchSemanticsNodes().isNotEmpty() }
+        } catch (error: ComposeTimeoutException) {
+            throw AssertionError("Inventory: ${runBlocking { repo.dao.snapshot() }}\n${screen.onRoot().printToString()}", error)
+        }
     }
     private fun screenshot(name: String) {
         screen.waitForIdle()

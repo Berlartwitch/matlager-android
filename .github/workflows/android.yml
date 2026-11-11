@@ -74,20 +74,7 @@ jobs:
           arch: x86_64
           disk-size: 2G
           disable-animations: true
-          script: |
-            bash ./gradlew --no-daemon connectedDebugAndroidTest
-            adb install -r app/build/outputs/apk/debug/app-debug.apk
-            adb shell am start -W -n no.berlar.matlager/.MainActivity
-            adb shell sleep 5
-            mkdir -p app/build/screenshots
-            adb pull /sdcard/matlager-scanner.png app/build/screenshots/matlager-scanner.png
-            adb pull /sdcard/matlager-add.png app/build/screenshots/matlager-add.png
-            adb pull /sdcard/matlager-date.png app/build/screenshots/matlager-date.png
-            adb shell screencap -p /sdcard/matlager-home.png
-            adb pull /sdcard/matlager-home.png app/build/screenshots/matlager-home.png
-            adb shell uiautomator dump /sdcard/matlager-home.xml
-            adb pull /sdcard/matlager-home.xml app/build/screenshots/matlager-home.xml
-            grep -q 'Matlager' app/build/screenshots/matlager-home.xml
+          script: bash .github/scripts/check-android.sh
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -97,5 +84,6 @@ jobs:
             app/build/reports/lint-results-debug.*
             app/build/reports/androidTests/
             app/build/outputs/androidTest-results/
+            app/build/outputs/connected_android_test_additional_output/
             app/build/screenshots/
             app/schemas/
