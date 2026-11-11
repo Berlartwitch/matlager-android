@@ -6,6 +6,7 @@ on:
   pull_request:
 permissions:
   contents: read
+  actions: read
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -21,24 +22,40 @@ jobs:
           packages: platform-tools
           log-accepted-android-sdk-licenses: false
       - uses: gradle/actions/setup-gradle@v4
-      - name: Behold signeringsnokkel for testappen
-        id: debug-signing
-        uses: actions/cache/restore@v4
+      - name: Finn signeringsnokkel fra forrige bygg
+        id: signing-run
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          signing_run=$(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?name=Matlager-signering&per_page=100" --jq '[.artifacts[] | select(.expired == false)][0].workflow_run.id // empty')
+          echo "run_id=$signing_run" >> "$GITHUB_OUTPUT"
+      - name: Hent eksisterende signeringsnokkel
+        if: steps.signing-run.outputs.run_id != ''
+        uses: actions/download-artifact@v4
         with:
-          path: ~/.android/debug.keystore
-          key: matlager-debug-keystore-v1
+          name: Matlager-signering
+          path: .ci-signing
+          github-token: ${{ github.token }}
+          run-id: ${{ steps.signing-run.outputs.run_id }}
+      - name: Klargjor signeringsnokkel
+        run: |
+          mkdir -p .ci-signing
+          if [ ! -f .ci-signing/debug.keystore ]; then
+            keytool -genkeypair -keystore .ci-signing/debug.keystore -storepass android -keypass android -alias androiddebugkey -keyalg RSA -keysize 2048 -validity 10000 -dname 'CN=Matlager Android,O=Matlager,C=NO' -noprompt
+          fi
+      - name: Behold nokkel for fremtidige oppdateringer
+        uses: actions/upload-artifact@v4
+        with:
+          name: Matlager-signering
+          path: .ci-signing/debug.keystore
+          include-hidden-files: true
+          retention-days: 90
       - name: Android SDK
         run: sdkmanager 'platforms;android-35' 'build-tools;35.0.0'
       - name: Test, lint og APK
         run: bash ./gradlew --no-daemon testDebugUnitTest lintDebug assembleDebug
       - name: Kontroller APK-signaturen
-        run: $ANDROID_HOME/build-tools/35.0.0/apksigner verify --verbose app/build/outputs/apk/debug/app-debug.apk
-      - name: Lagre signeringsnokkel for neste oppdatering
-        if: steps.debug-signing.outputs.cache-hit != 'true'
-        uses: actions/cache/save@v4
-        with:
-          path: ~/.android/debug.keystore
-          key: matlager-debug-keystore-v1
+        run: $ANDROID_HOME/build-tools/35.0.0/apksigner verify --verbose --print-certs app/build/outputs/apk/debug/app-debug.apk
       - uses: actions/upload-artifact@v4
         with:
           name: Matlager-debug-apk

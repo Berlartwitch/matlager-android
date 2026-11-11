@@ -46,7 +46,7 @@ class RegistrationUiTest {
         screen.onNodeWithText("Lagre på lager").performScrollTo().performClick()
     }
     private fun waitForDetails() {
-        screen.waitUntil(10_000) { screen.onAllNodesWithText("Endre / flytt").fetchSemanticsNodes().isNotEmpty() }
+        screen.waitUntil(10_000) { screen.onAllNodesWithText("stk på lager", substring = true).fetchSemanticsNodes().isNotEmpty() }
     }
     private fun screenshot(name: String) {
         screen.waitForIdle()

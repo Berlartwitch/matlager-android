@@ -10,18 +10,21 @@ val MIGRATION_1_2 = object : Migration(1, 2) {
             id TEXT NOT NULL PRIMARY KEY, barcode TEXT, name TEXT NOT NULL, imageFile TEXT,
             defaultDateKind TEXT NOT NULL, preferredLocationId TEXT,
             FOREIGN KEY(preferredLocationId) REFERENCES locations(id) ON UPDATE NO ACTION ON DELETE SET NULL)""")
-        db.execSQL("""CREATE TABLE batches_new (
-            id TEXT NOT NULL PRIMARY KEY, productId TEXT NOT NULL, quantity INTEGER NOT NULL,
-            dateKind TEXT NOT NULL, dateEpochDay INTEGER, locationId TEXT NOT NULL,
-            notes TEXT NOT NULL, createdAt INTEGER NOT NULL,
-            FOREIGN KEY(productId) REFERENCES products_new(id) ON UPDATE NO ACTION ON DELETE RESTRICT,
-            FOREIGN KEY(locationId) REFERENCES locations(id) ON UPDATE NO ACTION ON DELETE RESTRICT)""")
         db.execSQL("INSERT INTO products_new SELECT * FROM products")
-        db.execSQL("INSERT INTO batches_new SELECT * FROM batches")
+        // Stage child rows without foreign keys. Android SQLite versions differ in
+        // whether RENAME updates references to a parent table during migration.
+        db.execSQL("CREATE TABLE batches_backup AS SELECT * FROM batches")
         db.execSQL("DROP TABLE batches")
         db.execSQL("DROP TABLE products")
         db.execSQL("ALTER TABLE products_new RENAME TO products")
-        db.execSQL("ALTER TABLE batches_new RENAME TO batches")
+        db.execSQL("""CREATE TABLE batches (
+            id TEXT NOT NULL PRIMARY KEY, productId TEXT NOT NULL, quantity INTEGER NOT NULL,
+            dateKind TEXT NOT NULL, dateEpochDay INTEGER, locationId TEXT NOT NULL,
+            notes TEXT NOT NULL, createdAt INTEGER NOT NULL,
+            FOREIGN KEY(productId) REFERENCES products(id) ON UPDATE NO ACTION ON DELETE RESTRICT,
+            FOREIGN KEY(locationId) REFERENCES locations(id) ON UPDATE NO ACTION ON DELETE RESTRICT)""")
+        db.execSQL("INSERT INTO batches SELECT * FROM batches_backup")
+        db.execSQL("DROP TABLE batches_backup")
         db.execSQL("CREATE UNIQUE INDEX index_products_barcode ON products(barcode)")
         db.execSQL("CREATE INDEX index_products_preferredLocationId ON products(preferredLocationId)")
         db.execSQL("CREATE INDEX index_batches_productId ON batches(productId)")

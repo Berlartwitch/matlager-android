@@ -19,6 +19,10 @@ android {
     buildTypes {
         release { isMinifyEnabled = false }
     }
+    val ciSigningKey = rootProject.file(".ci-signing/debug.keystore")
+    if (ciSigningKey.exists()) {
+        signingConfigs.getByName("debug").storeFile = ciSigningKey
+    }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
