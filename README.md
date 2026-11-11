@@ -2,11 +2,21 @@
 
 En norsk app for matlager: legg til med eller uten strekkode, skriv dato eller velg fra kalender, og legg varen på en navngitt hylle. Dato er valgfritt. Data ligger lokalt på telefonen. Ingen konto eller abonnement.
 
-**Leveransestatus:** APK-en er bygget, og signaturen er verifisert. Alle 24 enhetstester og 12 integrasjonstester på Android 15 bestod. Android lint fullførte uten feil. Kamera og varsler må fortsatt prøves på en fysisk telefon. Se [TESTSTATUS.md](TESTSTATUS.md).
+**Leveransestatus:** APK-en er bygget, og signaturen er verifisert. Alle 35 enhetstester og 20 Android-tester bestod. Testene dekker også de nye skjermflytene, databaseoppgradering og gjenoppretting av gamle sikkerhetskopier. Android lint fullførte uten feil. Kamera og varsler må fortsatt prøves på en fysisk telefon. Se [TESTSTATUS.md](TESTSTATUS.md).
 
 ## Installer appen
 
 Last ned `Matlager.apk` fra leveransen, åpne den på Android-telefonen og velg **Installer**. Minimum Android 8.0. Tillat installasjon fra filbehandleren hvis Android ber om det. Dette er en signert testversjon.
+
+### Fra første APK til versjon 1.1
+
+Den opprinnelige testnøkkelen ble ikke bevart av byggingen. Versjon 1.1 har derfor en annen signatur og kan ikke installeres oppå den første APK-en.
+
+1. Åpne den gamle appen: **Innstillinger → Lagre sikkerhetskopi**. Lagre ZIP-filen i for eksempel Nedlastinger og vent på meldingen om at sikkerhetskopien er lagret.
+2. Avinstaller den gamle appen, og installer den nye APK-en. Avinstallering sletter lageret som ligger i appen; ta sikkerhetskopien først.
+3. Åpne **Innstillinger → Gjenopprett sikkerhetskopi** i den nye appen og velg ZIP-filen. Hele lageret og bildene følger med sikkerhetskopien.
+
+Versjon 1.1 bruker en fast nøkkel. Senere APK-er må bruke denne samme nøkkelen for å kunne installeres som vanlige oppdateringer.
 
 Bygg fra GitHub ligger under **Actions → Android APK og tester → siste vellykkede kjøring → Matlager-debug-apk**. Pakk ut ZIP-filen for å få `app-debug.apk`.
 
@@ -39,13 +49,13 @@ For å installere APK manuelt: overfør den til telefonen, åpne filen og tillat
 ## Funksjoner i koden
 
 - CameraX + innebygd ML Kit-modell for EAN-13, EAN-8, UPC-A, UPC-E og Code 128. Kameratillatelse, lys og manuell kode.
-- Separat produktregister og beholdning i Room. Strekkoden er unik. UPC-A og tilsvarende EAN-13 normaliseres til samme kode.
+- Separat produktregister og beholdning i Room. En registrert strekkode er unik; varer uten strekkode har egne produkt-ID-er. UPC-A og tilsvarende EAN-13 normaliseres til samme kode.
 - Flere datoer og hyller for samme produkt; antall summeres i oversikten.
 - Transaksjonelle uttak som avviser for store eller negative antall. Nullbeholdning fjernes; produktet beholdes.
 - Endring av navn, bilde og standardvalg. Endring og sletting av varegrupper. Tomme produkter kan slettes fra registeret.
 - Egne områder og hyller, navneendring, sletting av tomme plasser og hyllefilter.
 - Søk på produktnavn, strekkode og hylle. Sortering etter navn, dato, plass og antall.
-- Datovisning for passert dato, 7 dager, 30 dager og over 30 dager. Best før og siste forbruksdag er separate verdier.
+- Datovisning for passert dato, 7 dager, 30 dager, over 30 dager og uten dato. Best før og siste forbruksdag er separate verdier. Varer uten dato utløser ikke datovarsler.
 - Lys modus, mørk modus og telefonens tema.
 - Daglig bakgrunnskontroll med WorkManager og justerbar grense på 1–365 dager. Android kan forsinke varsler ved batterisparing.
 - Bilder fra kamera eller galleri kopieres til appens private lagring. Bildestørrelse reduseres og EXIF-rotasjon brukes.
@@ -80,9 +90,9 @@ Sikkerhetskopier er vanlige ZIP-filer uten kryptering. Lagre dem der du selv vil
 
 Teknologi: Kotlin 2.1.20, AGP 8.9.2, Gradle 8.11.1, Compose BOM 2025.04.01, Room 2.7.1, CameraX 1.4.2, ML Kit 17.3.0 og WorkManager 2.10.1. Versjonene er festet for et forutsigbart første bygg.
 
-Room-skjemaet for databaseversjon 1 er inkludert i `app/schemas`. Øk databaseversjonen og lag migreringer før senere databaseendringer; ikke bruk destruktiv migrering. UUID-er for produkter, hyller og varegrupper gir et utgangspunkt for senere synkronisering. Nettverk, kontoer, konfliktløsing og synkronisering er ikke implementert i denne versjonen.
+Room-skjemaene for databaseversjon 1 og 2 er inkludert i `app/schemas`. Migreringen fra 1 til 2 beholder eksisterende data og tillater manglende kode/dato. Øk databaseversjonen og lag migreringer før senere databaseendringer; ikke bruk destruktiv migrering. UUID-er for produkter, hyller og varegrupper gir et utgangspunkt for senere synkronisering. Nettverk, kontoer, konfliktløsing og synkronisering er ikke implementert i denne versjonen.
 
-Koden ligger i det private prosjektet [Berlartwitch/matlager-android](https://github.com/Berlartwitch/matlager-android). GitHub Actions bygger og tester ved nye kodeendringer. Appen er ikke publisert på Google Play. Testversjonens signeringsnøkkel gjenbrukes via GitHub Actions-cache; behold en varig signeringsnøkkel før en produksjonsutgivelse.
+Koden ligger i det private prosjektet [Berlartwitch/matlager-android](https://github.com/Berlartwitch/matlager-android). GitHub Actions bygger og tester ved nye kodeendringer. Appen er ikke publisert på Google Play. Byggingen gjenbruker nøkkelen fra den private `Matlager-signering`-artefakten og lagrer den på nytt i hvert bygg. Artefakter utløper etter 90 dager, så behold også den separate sikkerhetskopien av nøkkelen. Ved manuell bygging legges `debug.keystore` i `.ci-signing/` i prosjektroten; nøkkelen skal ikke sjekkes inn i Git.
 
 ## Tester
 

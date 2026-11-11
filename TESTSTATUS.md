@@ -1,67 +1,59 @@
 # Leveranse- og teststatus
 
-Oppdatert 11. november 2026.
+Oppdatert 11. november 2026. Versjon **1.1.0**, versionCode **2**.
 
-## Bygg og automatiske tester
+## Resultat
 
-APK-en er kompilert med JDK 17, Gradle 8.11.1 og Android SDK 35 i GitHub Actions. `apksigner verify --verbose` bestod. Alle 36 tester bestod, inkludert 12 integrasjonstester på Android 15 (API 35, x86_64-emulator).
+APK-en er bygget med JDK 17, Gradle 8.11.1 og Android SDK 35 i GitHub Actions. Alle **55 tester** bestod. `apksigner verify --verbose --print-certs` verifiserte signaturen. Appen ble deretter installert og startet på Android 15-emulatoren.
 
-Test- og signaturresultater: [GitHub Actions, kjøring 4](https://github.com/Berlartwitch/matlager-android/actions/runs/42960035645), fullført med status **success**. Testet kode: `2656ba702ca960daad0947a86fd407361092fcf6`.
+Testkjøring: [GitHub Actions](https://github.com/Berlartwitch/matlager-android/actions/runs/43001493191), status **success**. Testet kode: `2862a9765246355adc0a10a5a41df4530f237e9c`.
 
-Appen ble installert og startet på Android 15-emulatoren etter testene. Starten returnerte `Status: ok`, og skjermbildet av startskjermen er visuelt kontrollert.
+Levert fil: `Matlager.apk`, 43,235,997 byte.
 
-Levert fil: `Matlager.apk`, 43 219 613 byte. SHA-256: `bece69bb3d6f59e4e3f0459a33c4f58e1c25741c8d295502e246599a06f180d3`.
+APK SHA-256: `c5f785322851d5292bceef06b23713f065f85eb040cd70aa704bd66049ac130c`.
 
-## Tidligere kildekontroller
+Signeringssertifikat SHA-256: `d98f845c78ede33df43eb50bf1a5bc9df43912d5fa0bec441a722733bc7237eb`. Sertifikatet samsvarer med nøkkelen i den separate signeringskopien. Den faste nøkkelen er også gjenbrukt av påfølgende CI-bygg.
 
-- Prosjektstruktur, pakkenavn og manifestreferanser: kontrollert.
-- Fire XML-filer: parsingen lyktes.
-- 26 Kotlin-/Kotlin DSL-filer: strenger og parenteser gjennomgått med en enkel struktursjekk. **Dette er ikke kompilering eller typekontroll.**
-- Gradle-wrapperen er hentet fra Gradles `v8.11.1`-kilde og SHA-256 samsvarer med Gradles offisielle sjekksum: `2db75c40782f5e8ba1fc278a5574bab070adccb2d21ca5a6e5ed840888448046`.
-- PowerShell-byggeskriptet er syntakskontrollert.
-- Ingen `TODO`, `FIXME` eller `NotImplementedError` i appkoden.
-- Egen kodegjennomgang av transaksjoner, lageruttak, angre, importhistorikk og gjenoppretting.
+## Endringer
 
-Det lokale Windows-miljøet mangler Java og Android SDK. Bygging og kjøring er derfor utført på GitHub Actions.
+- «Legg til vare» åpner kameraet. «Legg til uten strekkode» finnes på hjemskjermen og øverst til høyre ved kameraet.
+- Registrering uten strekkode oppretter et eget produkt. «Legg til» inne på produktet fyller på det samme produktet.
+- Dato kan stå tom, skrives inn eller velges med den separate «Kalender»-knappen. Ugyldige datoer avvises, og en eksisterende dato kan fjernes.
+- Varer uten dato vises som «Uten dato», sorteres etter daterte varer og utløser ikke datovarsler.
+- CSV og sikkerhetskopier støtter manglende kode/dato. Tidligere CSV-filer og sikkerhetskopier kan fortsatt leses.
+- Databaseversjon 2 har en migrering som beholder ID-er, varer, hyller, bildehenvisninger, innstillinger, angredata og importhistorikk.
+- Tidligere lagringsmelding lukkes når neste registrering åpnes, slik at den ikke dekker lagreknappen.
 
-## Tester som følger prosjektet
+## Testdekning
 
-| Testsett | Antall | Status ved levering |
+| Testsett | Antall | Resultat |
 | --- | ---: | --- |
-| JVM: uttaksregler og kode-normalisering | 11 | Bestått |
-| JVM: CSV og sikkerhetskopiformat | 13 | Bestått |
-| Android: Room, uttak, samtidighet, angre, flytting, import, backup og omstart | 12 | Bestått på Android 15-emulator |
-| Android lint og APK-kompilering | – | Bestått; lint har 0 feil og 20 advarsler |
-| APK-signatur | – | Verifisert med apksigner |
-| Installasjon, oppstart og startskjerm | – | Bestått på Android 15-emulator |
-| Kamera og ekte strekkoder på telefon | – | Ikke prøvd |
-| Visuell kontroll av Compose på telefon | – | Ikke prøvd |
-| Varsler i bakgrunnen og tillatelser på telefon | – | Ikke prøvd |
+| JVM: lageruttak og kode-normalisering | 13 | Bestått |
+| JVM: CSV og sikkerhetskopiformat | 17 | Bestått |
+| JVM: datoformat og validering | 5 | Bestått |
+| Android: database, uttak, samtidighet, angre, import, backup og omstart | 17 | Bestått |
+| Android: migrering fra databaseversjon 1 | 1 | Bestått |
+| Android: kameraets snarvei, manuell registrering, påfyll, dato og kalender | 2 | Bestått |
+| Android lint | – | 0 feil, 23 advarsler |
+| APK-signatur, installasjon og oppstart | – | Bestått |
 
-Lint-advarslene gjelder hovedsakelig nyere tilgjengelige biblioteker, eldre mål-API, Androids backupregler og to forslag til KTX-funksjoner. Ingen av dem stoppet byggingen. Tester på emulator erstatter ikke fysisk kontroll av kamera, tillatelser og bakgrunnsvarsler.
+Android-testene kjøres på API 35, x86_64-emulator. Skjermbildene av hjemskjerm, kameraskjerm og datofelt inngår i testrapporten. Nøkkelen og APK-ens sertifikat er også sammenlignet lokalt. Lint-advarslene stanser ikke byggingen.
 
-## Kontroll på fysisk telefon
+## Installere over den første testversjonen
 
-1. **Ny vare:** scan ukjent kode, legg til bilde, navn, 3 stk, best før 15.06.2027 og Matbod / Hylle 1. Kontroller lagringen.
-2. **Kjent vare:** scan samme kode. Navn, bilde, datotype og hylle skal være utfylt. Datoen skal være tom. Registrer 5 stk med dato 09.09.2028.
-3. **Flere datoer:** produktoversikten skal vise 8 stk, detaljene to varegrupper.
-4. **Uttak:** ta ut 2 automatisk. Det skal gjenstå 1 stk fra 2027 og 5 fra 2028. Angre skal gi 3 + 5 igjen. For stort antall skal avvises uten endring.
-5. **Hylle:** flytt en varegruppe. Kontroller både hyllefilter og foretrukket plassering ved neste registrering. Opptatt hylle skal ikke kunne slettes.
-6. **Omstart:** lukk appen og start igjen, også etter omstart av telefonen. Kontroller bilde, beholdning og mulighet til å angre siste uttak.
-7. **Uten nett:** installer APK på en telefon i flymodus, og prøv første skanning, registrering, redigering og uttak uten å slå på nett.
-8. **CSV:** eksporter og importer samme fil to ganger. Beholdningen skal ikke øke. Bruk opp en eksportert vare og importer den gamle filen igjen; varen skal fortsatt være brukt opp.
-9. **Sikkerhetskopi:** lag backup med bilder. Gjenopprett på en annen installasjon. Kontroller datoer, bilder, hyller, innstillinger og antall. Prøv også en ugyldig ZIP; dagens data skal bestå.
-10. **Tillatelser:** avvis kamera og varsler. Manuell kode og resten av appen skal fortsatt fungere. Aktiver tillatelsene i Android-innstillinger og prøv igjen.
-11. **Datoer:** kontroller passert dato, dato i dag, 7 og 30 dager, og at best før / siste forbruksdag aldri blandes.
-12. **Visning:** prøv lys/mørk modus, større tekst, skjermrotasjon, lange navn og tastatur på liten skjerm.
+Den første APK-ens signeringsnøkkel ble ikke bevart. Denne APK-en kan derfor ikke installeres direkte oppå den første versjonen. **Ta sikkerhetskopi før avinstallering.**
 
-## Avgrensninger
+1. I gammel app: **Innstillinger → Lagre sikkerhetskopi**. Lagre ZIP-filen utenfor appen, for eksempel i Nedlastinger, og vent til lagringen er fullført.
+2. Avinstaller gammel app og installer den nye APK-en.
+3. I ny app: **Innstillinger → Gjenopprett sikkerhetskopi**. Velg ZIP-filen og bekreft.
 
-- Ingen skysynkronisering eller konto. UUID-er og importhistorikk er lagt til som grunnlag for senere utvidelse.
-- En ny kode slår ikke opp produktinformasjon på nettet. Produktnavn og bilde registreres første gang.
-- Datoen leses ikke med OCR; den velges fra kalenderen.
-- Flytting gjelder hele den valgte varegruppen. Det finnes ikke en egen funksjon for å dele en gruppe mellom to hyller.
-- Angre gjelder siste uttak. Vanlig sletting av en varegruppe har bekreftelse, men egen angrefunksjon er ikke implementert.
-- Ingen signert produksjonsutgivelse eller publisering på Google Play.
+En Android-test gjenoppretter en sikkerhetskopi i format 1 med varer, dato, hyller, innstillinger, importhistorikk og bilde på en ny database. Senere oppdateringer må bruke nøkkelen fra versjon 1.1 for å kunne installeres direkte.
 
-Kilde for sjekksum: https://gradle.org/release-checksums/
+## Gjenstående kontroll på fysisk telefon
+
+- Kamera og ekte strekkoder, også ved første skanning uten nett.
+- Kameratillatelse, bilder fra telefonens kamera/galleri og bakgrunnsvarsler.
+- Telefonens tastatur, store skrifter, rotasjon og lys/mørk modus.
+- Brukerens egen sikkerhetskopi og lager etter gjenoppretting.
+
+Emulatortester erstatter ikke disse telefonkontrollene. Dato leses ikke automatisk fra emballasjen; den skrives inn eller velges i kalenderen. Appen har lokal lagring uten konto eller skysynkronisering, og er ikke publisert på Google Play.
