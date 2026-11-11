@@ -1,8 +1,18 @@
 # Leveranse- og teststatus
 
-Kontrollert 10. november 2026.
+Oppdatert 11. november 2026.
 
-## Hva som faktisk er kontrollert her
+## Bygg og automatiske tester
+
+APK-en er kompilert med JDK 17, Gradle 8.11.1 og Android SDK 35 i GitHub Actions. `apksigner verify --verbose` bestod. Alle 36 tester bestod, inkludert 12 integrasjonstester på Android 15 (API 35, x86_64-emulator).
+
+Test- og signaturresultater: [GitHub Actions, kjøring 4](https://github.com/Berlartwitch/matlager-android/actions/runs/42960035645), fullført med status **success**. Testet kode: `2656ba702ca960daad0947a86fd407361092fcf6`.
+
+Appen ble installert og startet på Android 15-emulatoren etter testene. Starten returnerte `Status: ok`, og skjermbildet av startskjermen er visuelt kontrollert.
+
+Levert fil: `Matlager.apk`, 43 219 613 byte. SHA-256: `bece69bb3d6f59e4e3f0459a33c4f58e1c25741c8d295502e246599a06f180d3`.
+
+## Tidligere kildekontroller
 
 - Prosjektstruktur, pakkenavn og manifestreferanser: kontrollert.
 - Fire XML-filer: parsingen lyktes.
@@ -12,23 +22,25 @@ Kontrollert 10. november 2026.
 - Ingen `TODO`, `FIXME` eller `NotImplementedError` i appkoden.
 - Egen kodegjennomgang av transaksjoner, lageruttak, angre, importhistorikk og gjenoppretting.
 
-**Byggeforsøket stoppet før Gradle kunne starte:** `JAVA_HOME is not set and no 'java' command could be found in your PATH.` Android SDK er heller ikke installert. Nettoppslag for nedlasting av verktøy fra dette kjøremiljøet feilet. Ingen APK er produsert.
+Det lokale Windows-miljøet mangler Java og Android SDK. Bygging og kjøring er derfor utført på GitHub Actions.
 
 ## Tester som følger prosjektet
 
 | Testsett | Antall | Status ved levering |
 | --- | ---: | --- |
-| JVM: uttaksregler og kode-normalisering | 11 | Skrevet, ikke kjørt |
-| JVM: CSV og sikkerhetskopiformat | 13 | Skrevet, ikke kjørt |
-| Android: Room, uttak, samtidighet, angre, flytting, import, backup og omstart | 12 | Skrevet, ikke kjørt |
-| Android lint og APK-kompilering | – | Ikke kjørt; byggeforsøket stoppet på manglende Java |
+| JVM: uttaksregler og kode-normalisering | 11 | Bestått |
+| JVM: CSV og sikkerhetskopiformat | 13 | Bestått |
+| Android: Room, uttak, samtidighet, angre, flytting, import, backup og omstart | 12 | Bestått på Android 15-emulator |
+| Android lint og APK-kompilering | – | Bestått; lint har 0 feil og 20 advarsler |
+| APK-signatur | – | Verifisert med apksigner |
+| Installasjon, oppstart og startskjerm | – | Bestått på Android 15-emulator |
 | Kamera og ekte strekkoder på telefon | – | Ikke prøvd |
 | Visuell kontroll av Compose på telefon | – | Ikke prøvd |
 | Varsler i bakgrunnen og tillatelser på telefon | – | Ikke prøvd |
 
-Ingen funksjon er merket som bestått telefon- eller kjøretidstest. Koden kan fortsatt ha kompilerings- eller kjøretidsfeil som disse testene vil avdekke når Android-verktøyene er tilgjengelige.
+Lint-advarslene gjelder hovedsakelig nyere tilgjengelige biblioteker, eldre mål-API, Androids backupregler og to forslag til KTX-funksjoner. Ingen av dem stoppet byggingen. Tester på emulator erstatter ikke fysisk kontroll av kamera, tillatelser og bakgrunnsvarsler.
 
-## Gjennomfør etter første vellykkede bygg
+## Kontroll på fysisk telefon
 
 1. **Ny vare:** scan ukjent kode, legg til bilde, navn, 3 stk, best før 15.06.2027 og Matbod / Hylle 1. Kontroller lagringen.
 2. **Kjent vare:** scan samme kode. Navn, bilde, datotype og hylle skal være utfylt. Datoen skal være tom. Registrer 5 stk med dato 09.09.2028.

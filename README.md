@@ -2,7 +2,13 @@
 
 En norsk app for matlager: scan strekkoden, velg dato og antall, og legg varen på en navngitt hylle. Data ligger lokalt på telefonen. Ingen konto eller abonnement.
 
-**Leveransestatus:** Kildekode, Gradle-wrapper, Android-prosjekt, tester og byggeskript er inkludert. APK-bygg og Android-testene er **ikke kjørt** i leveringsmiljøet, som mangler Java og Android SDK og ikke kan laste dem ned. Dette er derfor et implementert prosjekt som må bygges og prøves på telefon før det kan regnes som ferdig verifisert. Se [TESTSTATUS.md](TESTSTATUS.md).
+**Leveransestatus:** APK-en er bygget, og signaturen er verifisert. Alle 24 enhetstester og 12 integrasjonstester på Android 15 bestod. Android lint fullførte uten feil. Kamera og varsler må fortsatt prøves på en fysisk telefon. Se [TESTSTATUS.md](TESTSTATUS.md).
+
+## Installer appen
+
+Last ned `Matlager.apk` fra leveransen, åpne den på Android-telefonen og velg **Installer**. Minimum Android 8.0. Tillat installasjon fra filbehandleren hvis Android ber om det. Dette er en signert testversjon.
+
+Bygg fra GitHub ligger under **Actions → Android APK og tester → siste vellykkede kjøring → Matlager-debug-apk**. Pakk ut ZIP-filen for å få `app-debug.apk`.
 
 ## Åpne og bygge
 
@@ -72,9 +78,9 @@ Sikkerhetskopier er vanlige ZIP-filer uten kryptering. Lagre dem der du selv vil
 
 Teknologi: Kotlin 2.1.20, AGP 8.9.2, Gradle 8.11.1, Compose BOM 2025.04.01, Room 2.7.1, CameraX 1.4.2, ML Kit 17.3.0 og WorkManager 2.10.1. Versjonene er festet for et forutsigbart første bygg.
 
-Room-skjemaer genereres til `app/schemas` ved første bygg. Ta dem inn i versjonskontroll før senere databaseendringer. Øk databaseversjonen og lag migreringer; ikke bruk destruktiv migrering. UUID-er for produkter, hyller og varegrupper gir et utgangspunkt for senere synkronisering. Nettverk, kontoer, konfliktløsing og synkronisering er ikke implementert i denne versjonen.
+Room-skjemaet for databaseversjon 1 er inkludert i `app/schemas`. Øk databaseversjonen og lag migreringer før senere databaseendringer; ikke bruk destruktiv migrering. UUID-er for produkter, hyller og varegrupper gir et utgangspunkt for senere synkronisering. Nettverk, kontoer, konfliktløsing og synkronisering er ikke implementert i denne versjonen.
 
-Prosjektet er ikke publisert til GitHub eller Google Play. GitHub-arbeidsflyten kjører bare dersom du selv legger prosjektet i et repo og starter den eller pusher kode.
+Koden ligger i det private prosjektet [Berlartwitch/matlager-android](https://github.com/Berlartwitch/matlager-android). GitHub Actions bygger og tester ved nye kodeendringer. Appen er ikke publisert på Google Play. Testversjonens signeringsnøkkel gjenbrukes via GitHub Actions-cache; behold en varig signeringsnøkkel før en produksjonsutgivelse.
 
 ## Tester
 
