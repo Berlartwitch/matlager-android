@@ -10,7 +10,7 @@ object InventoryJson {
     private fun <T> JSONArray.mapObjects(make: (JSONObject) -> T): List<T> = (0 until length()).map { make(getJSONObject(it)) }
 
     fun encode(data: Inventory): String = obj(
-        "format" to "matlager", "version" to 1,
+        "format" to "matlager", "version" to 2,
         "areas" to array(data.areas) { obj("id" to it.id, "name" to it.name) },
         "locations" to array(data.locations) { obj("id" to it.id, "areaId" to it.areaId, "name" to it.name) },
         "products" to array(data.products) { obj("id" to it.id, "barcode" to it.barcode, "name" to it.name,
@@ -25,15 +25,15 @@ object InventoryJson {
 
     fun decode(text: String): Inventory {
         val json = JSONObject(text)
-        require(json.getString("format") == "matlager" && json.getInt("version") == 1) { "Ukjent sikkerhetskopiversjon." }
+        require(json.getString("format") == "matlager" && json.getInt("version") in 1..2) { "Ukjent sikkerhetskopiversjon." }
         val settings = json.getJSONObject("settings")
         val data = Inventory(
             json.getJSONArray("areas").mapObjects { Area(it.getString("id"), it.getString("name")) },
             json.getJSONArray("locations").mapObjects { Location(it.getString("id"), it.getString("areaId"), it.getString("name")) },
-            json.getJSONArray("products").mapObjects { Product(it.getString("id"), it.getString("barcode"), it.getString("name"),
+            json.getJSONArray("products").mapObjects { Product(it.getString("id"), it.nullable("barcode"), it.getString("name"),
                 it.nullable("imageFile"), it.getString("defaultDateKind"), it.nullable("preferredLocationId")) },
             json.getJSONArray("batches").mapObjects { Batch(it.getString("id"), it.getString("productId"), it.getInt("quantity"),
-                it.getString("dateKind"), it.getLong("dateEpochDay"), it.getString("locationId"), it.getString("notes"), it.getLong("createdAt")) },
+                it.getString("dateKind"), if (it.isNull("dateEpochDay")) null else it.getLong("dateEpochDay"), it.getString("locationId"), it.getString("notes"), it.getLong("createdAt")) },
             json.nullable("undo")?.let { UndoWithdrawal(payload = it) },
             AppSettings(theme = settings.getString("theme"), reminders = settings.getBoolean("reminders"), warningDays = settings.getInt("warningDays")),
             json.optJSONArray("seenBatchIds")?.let { values -> (0 until values.length()).map { values.getString(it) } }.orEmpty()
@@ -46,7 +46,7 @@ object InventoryJson {
         fun unique(ids: List<String>) { require(ids.distinct().size == ids.size && ids.all { it.matches(Regex("[A-Za-z0-9_-]{1,100}")) }) { "Duplikate eller ugyldige ID-er." } }
         unique(data.areas.map { it.id }); unique(data.locations.map { it.id }); unique(data.products.map { it.id }); unique(data.batches.map { it.id })
         unique(data.seenBatchIds)
-        require(data.products.map { it.barcode }.distinct().size == data.products.size) { "Duplikate strekkoder." }
+        data.products.mapNotNull { it.barcode }.let { codes -> require(codes.distinct().size == codes.size) { "Duplikate strekkoder." } }
         require(data.areas.map { it.name.lowercase() }.distinct().size == data.areas.size) { "Duplikate områder." }
         require(data.locations.map { it.areaId to it.name.lowercase() }.distinct().size == data.locations.size) { "Duplikate hyller." }
         val areaIds = data.areas.map { it.id }.toSet()
@@ -55,7 +55,7 @@ object InventoryJson {
         data.areas.forEach { StockRules.name(it.name) }
         data.locations.forEach { StockRules.name(it.name); require(it.areaId in areaIds) { "En hylle mangler område." } }
         data.products.forEach {
-            StockRules.name(it.name); require(StockRules.barcode(it.barcode) == it.barcode) { "Ugyldig strekkode." }
+            StockRules.name(it.name); it.barcode?.let { code -> require(StockRules.barcode(code) == code) { "Ugyldig strekkode." } }
             DateKind.parse(it.defaultDateKind)
             require(it.preferredLocationId == null || it.preferredLocationId in locationIds)
             require(it.imageFile == null || it.imageFile.matches(Regex("[a-zA-Z0-9_-]{1,100}\\.jpg"))) { "Ugyldig bildefil." }

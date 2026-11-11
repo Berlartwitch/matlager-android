@@ -23,8 +23,8 @@ import java.text.Collator
 import java.util.Locale
 
 @Composable fun HomeScreen(model: MatlagerViewModel, data: Inventory, today: Long) {
-    val soon = data.batches.filter { it.dateEpochDay in today..(today + data.settings.warningDays) }.sumOf { it.quantity.toLong() }
-    val expired = data.batches.filter { it.dateEpochDay < today }.sumOf { it.quantity.toLong() }
+    val soon = data.batches.filter { it.dateEpochDay?.let { day -> day in today..(today + data.settings.warningDays) } == true }.sumOf { it.quantity.toLong() }
+    val expired = data.batches.filter { it.dateEpochDay?.let { day -> day < today } == true }.sumOf { it.quantity.toLong() }
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
         item {
             Text("Oversikt i matboden", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
@@ -45,8 +45,9 @@ import java.util.Locale
         item {
             Button({ model.navigate(Page.Scan()) }, Modifier.fillMaxWidth().heightIn(min = 76.dp), shape = MaterialTheme.shapes.large) {
                 Icon(Icons.Outlined.QrCodeScanner, null, Modifier.size(30.dp)); Spacer(Modifier.width(14.dp))
-                Text("Scan vare", style = MaterialTheme.typography.titleLarge)
+                Text("Legg til vare", style = MaterialTheme.typography.titleLarge)
             }
+            TextButton({ model.navigate(Page.Add()) }, Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Legg til uten strekkode") }
         }
         item {
             OutlinedButton({ model.navigate(Page.Scan(true)) }, Modifier.fillMaxWidth().heightIn(min = 60.dp)) {
@@ -99,13 +100,13 @@ import java.util.Locale
     val collator = remember { Collator.getInstance(Locale.forLanguageTag("nb-NO")) }
     val products = data.products.filter { product ->
         val stock = filteredStock.filter { it.productId == product.id }
-        val matchesQuery = query.isBlank() || product.name.contains(query, true) || product.barcode.contains(query, true) ||
+        val matchesQuery = query.isBlank() || product.name.contains(query, true) || product.barcode.orEmpty().contains(query, true) ||
             stock.any { data.locationName(it.locationId).contains(query, true) }
         matchesQuery && (stock.isNotEmpty() || showEmpty && location == "all")
     }.sortedWith { a, b ->
         val asb = filteredStock.filter { it.productId == a.id }; val bsb = filteredStock.filter { it.productId == b.id }
         val compared = when (sort) {
-            "date" -> (asb.minOfOrNull { it.dateEpochDay } ?: Long.MAX_VALUE).compareTo(bsb.minOfOrNull { it.dateEpochDay } ?: Long.MAX_VALUE)
+            "date" -> (asb.mapNotNull { it.dateEpochDay }.minOrNull() ?: Long.MAX_VALUE).compareTo(bsb.mapNotNull { it.dateEpochDay }.minOrNull() ?: Long.MAX_VALUE)
             "place" -> collator.compare(asb.map { data.locationName(it.locationId) }.sorted().firstOrNull().orEmpty(), bsb.map { data.locationName(it.locationId) }.sorted().firstOrNull().orEmpty())
             "count" -> bsb.sumOf { it.quantity.toLong() }.compareTo(asb.sumOf { it.quantity.toLong() })
             else -> collator.compare(a.name, b.name)
@@ -120,7 +121,7 @@ import java.util.Locale
         item { Row(verticalAlignment = Alignment.CenterVertically) {
             Checkbox(showEmpty, { showEmpty = it }); Text("Vis også produkter uten beholdning")
         } }
-        if (products.isEmpty()) item { EmptyState("Ingen varer her", "Scan en vare, eller endre søket.", "Scan vare") { model.navigate(Page.Scan()) } }
+        if (products.isEmpty()) item { EmptyState("Ingen varer her", "Legg til en vare, eller endre søket.", "Legg til vare") { model.navigate(Page.Scan()) } }
         items(products, key = { it.id }) { product ->
             val stock = filteredStock.filter { it.productId == product.id }
             ProductCard(product, stock, data, today, model)
@@ -137,7 +138,7 @@ import java.util.Locale
                 Text("${stock.sumOf { it.quantity.toLong() }} stk", style = MaterialTheme.typography.bodyLarge)
                 Text(stock.map { data.locationName(it.locationId) }.distinct().joinToString(" · ").ifBlank { "Ingen varer på lager" },
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                stock.minByOrNull { it.dateEpochDay }?.let { DateBadge(it, today, data.settings.warningDays) }
+                stock.minByOrNull { it.dateEpochDay ?: Long.MAX_VALUE }?.let { DateBadge(it, today, data.settings.warningDays) }
             }
         }
     }
@@ -146,17 +147,19 @@ import java.util.Locale
 @Composable fun DatesScreen(model: MatlagerViewModel, data: Inventory, today: Long) {
     var filter by rememberSaveable { mutableStateOf("30") }
     val stock = data.batches.filter { batch ->
+        val day = batch.dateEpochDay
         when (filter) {
-            "past" -> batch.dateEpochDay < today
-            "7" -> batch.dateEpochDay in today..(today + 7)
-            "30" -> batch.dateEpochDay in today..(today + 30)
-            "good" -> batch.dateEpochDay > today + 30
+            "past" -> day != null && day < today
+            "7" -> day != null && day in today..(today + 7)
+            "30" -> day != null && day in today..(today + 30)
+            "good" -> day != null && day > today + 30
+            "undated" -> day == null
             else -> true
         }
-    }.sortedBy { it.dateEpochDay }
+    }.sortedBy { it.dateEpochDay ?: Long.MAX_VALUE }
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         item { Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            listOf("past" to "Passert", "7" to "7 dager", "30" to "30 dager", "good" to "Over 30 dager", "all" to "Alle").forEach { (id, label) ->
+            listOf("past" to "Passert", "7" to "7 dager", "30" to "30 dager", "good" to "Over 30 dager", "undated" to "Uten dato", "all" to "Alle").forEach { (id, label) ->
                 FilterChip(filter == id, { filter = id }, label = { Text(label) })
             }
         } }
@@ -171,7 +174,7 @@ import java.util.Locale
                     Text(product.name, style = MaterialTheme.typography.titleMedium)
                     DateBadge(batch, today, 30)
                     Text("${batch.quantity} stk · ${data.locationName(batch.locationId)}")
-                    if (batch.dateEpochDay < today) Text(if (batch.dateKind == DateKind.USE_BY.name) "Siste forbruksdag er passert" else "Best før-datoen er passert",
+                    if (batch.dateEpochDay?.let { it < today } == true) Text(if (batch.dateKind == DateKind.USE_BY.name) "Siste forbruksdag er passert" else "Best før-datoen er passert",
                         color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.labelLarge)
                 }
             }

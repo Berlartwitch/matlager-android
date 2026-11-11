@@ -11,6 +11,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import java.time.LocalDate
@@ -33,7 +34,7 @@ import kotlinx.coroutines.delay
             Page.Dates -> "Utløpsdatoer"
             Page.Locations -> "Lagerplasser"
             Page.Settings -> "Innstillinger"
-            is Page.Scan -> if (page.takeOut) "Scan for uttak" else "Scan vare"
+            is Page.Scan -> if (page.takeOut) "Scan for uttak" else "Legg til vare"
             is Page.Add -> "Legg til vare"
             is Page.Detail -> data.products.firstOrNull { it.id == page.productId }?.name ?: "Produkt"
         }
@@ -41,7 +42,9 @@ import kotlinx.coroutines.delay
             TopAppBar(title = { Text(title, maxLines = 1) }, navigationIcon = {
                 if (page != Page.Home) IconButton({ model.back() }) { Icon(Icons.AutoMirrored.Outlined.ArrowBack, "Tilbake") }
             }, actions = {
-                if (page != Page.Settings) IconButton({ model.navigate(Page.Settings) }) { Icon(Icons.Outlined.Settings, "Innstillinger") }
+                if (page is Page.Scan && !page.takeOut) TextButton(model::addWithoutBarcode) {
+                    Text("Legg til uten strekkode", Modifier.widthIn(max = 130.dp), textAlign = TextAlign.End, maxLines = 2)
+                } else if (page != Page.Settings) IconButton({ model.navigate(Page.Settings) }) { Icon(Icons.Outlined.Settings, "Innstillinger") }
             })
         }, snackbarHost = { SnackbarHost(snackbar) }, bottomBar = {
             if (mainPage) NavigationBar {
@@ -62,7 +65,7 @@ import kotlinx.coroutines.delay
                         Page.Locations -> LocationsScreen(model, data)
                         Page.Settings -> SettingsScreen(model, data)
                         is Page.Scan -> ScannerScreen(model, page.takeOut)
-                        is Page.Add -> AddScreen(model, data, page.barcode)
+                        is Page.Add -> AddScreen(model, data, page.barcode, page.productId)
                         is Page.Detail -> DetailScreen(model, data, today, page)
                     }
                 }

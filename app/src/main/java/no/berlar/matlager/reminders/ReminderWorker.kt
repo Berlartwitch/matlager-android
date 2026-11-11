@@ -27,7 +27,7 @@ class ReminderWorker(context: Context, params: WorkerParameters) : CoroutineWork
         return try {
             val today = LocalDate.now().toEpochDay()
             val inventory = app.repository.dao.snapshot()
-            val due = inventory.batches.filter { it.dateEpochDay <= today + settings.warningDays }
+            val due = inventory.batches.filter { it.dateEpochDay?.let { day -> day <= today + settings.warningDays } == true }
             val manager = app.getSystemService(NotificationManager::class.java)
             manager.createNotificationChannel(NotificationChannel(CHANNEL, "Holdbarhet", NotificationManager.IMPORTANCE_DEFAULT))
             if (due.isEmpty()) { manager.cancel(110); return Result.success() }
@@ -36,7 +36,7 @@ class ReminderWorker(context: Context, params: WorkerParameters) : CoroutineWork
             val count = due.sumOf { it.quantity.toLong() }
             val summary = due.sortedBy { it.dateEpochDay }.take(5).joinToString("\n") { batch ->
                 val product = inventory.products.first { it.id == batch.productId }
-                "${product.name}: ${DateKind.parse(batch.dateKind).label.lowercase()} ${LocalDate.ofEpochDay(batch.dateEpochDay)}"
+                "${product.name}: ${DateKind.parse(batch.dateKind).label.lowercase()} ${LocalDate.ofEpochDay(requireNotNull(batch.dateEpochDay))}"
             }
             manager.notify(110, NotificationCompat.Builder(app, CHANNEL).setSmallIcon(R.drawable.ic_matlager)
                 .setContentTitle("$count varer bør sjekkes")

@@ -19,7 +19,7 @@ sealed interface Page {
     data object Locations : Page
     data object Settings : Page
     data class Scan(val takeOut: Boolean = false) : Page
-    data class Add(val barcode: String) : Page
+    data class Add(val barcode: String? = null, val productId: String? = null) : Page
     data class Detail(val productId: String, val takeOut: Boolean = false) : Page
 }
 
@@ -75,10 +75,12 @@ class MatlagerViewModel(application: Application) : AndroidViewModel(application
         return true
     }
 
-    fun save(code: String, name: String, image: String?, kind: DateKind, location: String, date: Long, count: Int, notes: String) {
+    fun addWithoutBarcode() { if (!busy) page = Page.Add() }
+
+    fun save(code: String?, name: String, image: String?, kind: DateKind, location: String, date: Long?, count: Int, notes: String, productId: String? = null) {
         var id: String? = null
         run("Varen er lagt til", after = { page = Page.Detail(requireNotNull(id)) }) {
-            id = repo.saveProductAndBatch(code, name, image, kind, location, date, count, notes)
+            id = repo.saveProductAndBatch(code, name, image, kind, location, date, count, notes, productId)
         }
     }
 

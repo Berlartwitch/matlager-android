@@ -20,7 +20,7 @@ import no.berlar.matlager.data.*
 @Composable fun DetailScreen(model: MatlagerViewModel, data: Inventory, today: Long, page: Page.Detail) {
     val product = data.products.firstOrNull { it.id == page.productId }
     if (product == null) { EmptyState("Produktet finnes ikke", "Gå tilbake til lageroversikten."); return }
-    val stock = data.stock(product.id).sortedBy { it.dateEpochDay }
+    val stock = data.stock(product.id).sortedBy { it.dateEpochDay ?: Long.MAX_VALUE }
     var withdrawal by rememberSaveable { mutableStateOf(page.takeOut) }
     var editProduct by remember { mutableStateOf(false) }
     var editBatch by remember { mutableStateOf<Batch?>(null) }
@@ -32,20 +32,20 @@ import no.berlar.matlager.data.*
                 ProductImage(product, model, Modifier.size(88.dp))
                 Column(Modifier.weight(1f)) {
                     Text("${data.total(product.id)} stk på lager", style = MaterialTheme.typography.headlineSmall)
-                    Text(product.barcode, style = MaterialTheme.typography.bodySmall)
+                    Text(product.barcode ?: "Uten strekkode", style = MaterialTheme.typography.bodySmall)
                 }
             }
         }
         item {
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Button({ model.navigate(Page.Add(product.barcode)) }, Modifier.weight(1f).heightIn(min = 56.dp)) { Icon(Icons.Outlined.Add, null); Text("Legg til") }
+                Button({ model.navigate(Page.Add(product.barcode, product.id)) }, Modifier.weight(1f).heightIn(min = 56.dp)) { Icon(Icons.Outlined.Add, null); Text("Legg til") }
                 FilledTonalButton({ withdrawal = true }, Modifier.weight(1f).heightIn(min = 56.dp), enabled = stock.isNotEmpty()) { Icon(Icons.Outlined.Remove, null); Text("Ta ut") }
             }
         }
         item { TextButton({ editProduct = true }) { Icon(Icons.Outlined.Edit, null); Spacer(Modifier.width(8.dp)); Text("Endre navn, bilde og standardvalg") } }
         if (data.undo != null) item { TextButton({ model.run("Uttaket er angret") { model.repo.undoWithdrawal() } }) { Text("Angre siste uttak") } }
         if (stock.isEmpty()) item {
-            EmptyState("Tomt akkurat nå", "Produktet og strekkoden huskes neste gang.")
+            EmptyState("Tomt akkurat nå", "Produktet huskes neste gang du legger til flere.")
             TextButton({ deleteProduct = true }) { Text("Slett produkt fra registeret", color = MaterialTheme.colorScheme.error) }
         }
         items(stock, key = { it.id }) { batch ->
@@ -67,7 +67,7 @@ import no.berlar.matlager.data.*
     if (withdrawal) WithdrawDialog(model, data, product, stock) { withdrawal = false }
     if (editProduct) EditProductDialog(model, data, product) { editProduct = false }
     editBatch?.let { EditBatchDialog(model, data, it) { editBatch = null } }
-    deleteBatch?.let { batch -> ConfirmDialog("Slette varegruppen?", "Dette fjerner ${batch.quantity} varer med dato ${formattedDate(batch.dateEpochDay)}. Produktet blir beholdt.", "Slett", { deleteBatch = null }) {
+    deleteBatch?.let { batch -> ConfirmDialog("Slette varegruppen?", "Dette fjerner ${batch.quantity} varer (${formattedDate(batch.dateEpochDay)}). Produktet blir beholdt.", "Slett", { deleteBatch = null }) {
         model.run("Varegruppen er slettet", after = { deleteBatch = null }) { model.repo.removeBatch(batch.id) }
     } }
     if (deleteProduct) ConfirmDialog("Slette produktet?", "Navnet, strekkoden og standardvalgene fjernes fra produktregisteret.", "Slett", { deleteProduct = false }) {

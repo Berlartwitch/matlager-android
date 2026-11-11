@@ -19,15 +19,17 @@ class InventoryRepository(val database: MatlagerDatabase) {
     suspend fun <T> write(action: suspend () -> T): T = mutex.withLock { database.withTransaction { action() } }
 
     suspend fun saveProductAndBatch(
-        code: String, name: String, image: String?, kind: DateKind, locationId: String,
-        date: Long, count: Int, notes: String
+        code: String?, name: String, image: String?, kind: DateKind, locationId: String,
+        date: Long?, count: Int, notes: String, productId: String? = null
     ): String = write {
         StockRules.quantity(count)
         StockRules.date(date)
         require(notes.length <= 4000) { "Kommentaren er for lang." }
         requireNotNull(dao.location(locationId)) { "Velg en lagerplass." }
-        val barcode = StockRules.barcode(code)
-        val existing = dao.productByBarcode(barcode)
+        val barcode = code?.let(StockRules::barcode)
+        val existing = if (productId != null) requireNotNull(dao.product(productId)) { "Produktet finnes ikke lenger." }
+            else barcode?.let { dao.productByBarcode(it) }
+        require(existing == null || existing.barcode == barcode) { "Strekkoden tilhører et annet produkt." }
         val product = (existing ?: Product(barcode = barcode, name = name)).copy(
             name = StockRules.name(name), imageFile = image, defaultDateKind = kind.name, preferredLocationId = locationId
         )
@@ -80,7 +82,7 @@ class InventoryRepository(val database: MatlagerDatabase) {
                 ?: oldLocation.copy(areaId = area.id).also { dao.insertLocation(it) }
             if (dao.product(part.productId) == null) {
                 val oldProduct = removed.products.first { it.id == part.productId }
-                require(dao.productByBarcode(oldProduct.barcode) == null) { "Strekkoden er endret. Uttaket kan ikke angres." }
+                require(oldProduct.barcode == null || dao.productByBarcode(oldProduct.barcode) == null) { "Strekkoden er endret. Uttaket kan ikke angres." }
                 dao.insertProduct(oldProduct.copy(preferredLocationId = location.id))
             }
             val current = dao.batch(part.id)

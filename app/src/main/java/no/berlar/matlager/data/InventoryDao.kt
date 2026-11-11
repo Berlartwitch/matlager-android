@@ -9,7 +9,7 @@ abstract class InventoryDao {
     @Query("SELECT * FROM areas ORDER BY name COLLATE NOCASE") abstract suspend fun areas(): List<Area>
     @Query("SELECT * FROM locations ORDER BY name COLLATE NOCASE") abstract suspend fun locations(): List<Location>
     @Query("SELECT * FROM products ORDER BY name COLLATE NOCASE") abstract suspend fun products(): List<Product>
-    @Query("SELECT * FROM batches WHERE quantity > 0 ORDER BY dateEpochDay, createdAt") abstract suspend fun batches(): List<Batch>
+    @Query("SELECT * FROM batches WHERE quantity > 0 ORDER BY dateEpochDay IS NULL, dateEpochDay, createdAt") abstract suspend fun batches(): List<Batch>
     @Query("SELECT * FROM undo_withdrawal WHERE id=1") abstract suspend fun undo(): UndoWithdrawal?
     @Query("SELECT * FROM settings WHERE id=1") abstract suspend fun settings(): AppSettings?
     @Upsert abstract suspend fun setSettings(settings: AppSettings)
@@ -18,7 +18,7 @@ abstract class InventoryDao {
     @Query("SELECT * FROM products WHERE id=:id") abstract suspend fun product(id: String): Product?
     @Query("SELECT * FROM locations WHERE id=:id") abstract suspend fun location(id: String): Location?
     @Query("SELECT * FROM areas WHERE id=:id") abstract suspend fun area(id: String): Area?
-    @Query("SELECT * FROM batches WHERE productId=:productId AND quantity>0 ORDER BY dateEpochDay,createdAt")
+    @Query("SELECT * FROM batches WHERE productId=:productId AND quantity>0 ORDER BY dateEpochDay IS NULL,dateEpochDay,createdAt")
     abstract suspend fun stock(productId: String): List<Batch>
 
     @Insert abstract suspend fun insertArea(area: Area)
@@ -49,7 +49,7 @@ abstract class InventoryDao {
     open suspend fun snapshot(): Inventory = Inventory(areas(), locations(), products(), batches(), undo(), settings() ?: AppSettings(), seenIds())
 }
 
-@Database(entities = [Area::class, Location::class, Product::class, Batch::class, UndoWithdrawal::class, AppSettings::class, SeenBatch::class], version = 1, exportSchema = true)
+@Database(entities = [Area::class, Location::class, Product::class, Batch::class, UndoWithdrawal::class, AppSettings::class, SeenBatch::class], version = 2, exportSchema = true)
 abstract class MatlagerDatabase : RoomDatabase() {
     abstract fun dao(): InventoryDao
     fun observe(): Flow<Inventory> = invalidationTracker.createFlow("areas", "locations", "products", "batches", "undo_withdrawal", "settings", "seen_batches")

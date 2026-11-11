@@ -59,6 +59,27 @@ class CodecTest {
         InventoryJson.validate(data)
     }
     @Test(expected = IllegalArgumentException::class) fun unsupportedVersionIsRejected() {
-        InventoryJson.decode(InventoryJson.encode(fixture()).replace("\"version\":1", "\"version\":999"))
+        InventoryJson.decode(InventoryJson.encode(fixture()).replace("\"version\":2", "\"version\":999"))
+    }
+    @Test fun jsonSupportsMissingCodesAndDatesForMultipleProducts() {
+        val first = fixture()
+        val products = listOf(first.products.single().copy(barcode = null), first.products.single().copy(id = "another", barcode = null))
+        val data = first.copy(products = products, batches = first.batches.map { it.copy(dateEpochDay = null) })
+        assertEquals(data, InventoryJson.decode(InventoryJson.encode(data)))
+    }
+    @Test fun oldBackupsRemainReadable() {
+        val data = fixture()
+        assertEquals(data, InventoryJson.decode(InventoryJson.encode(data).replace("\"version\":2", "\"version\":1")))
+    }
+    @Test fun csvKeepsIdentityWithoutBarcodeOrDate() {
+        val data = fixture().let { it.copy(products = it.products.map { p -> p.copy(barcode = null) }, batches = it.batches.map { b -> b.copy(dateEpochDay = null) }) }
+        val row = CsvCodec.decode(CsvCodec.encode(data)).single()
+        assertNull(row.barcode); assertNull(row.date); assertEquals("product", row.productId)
+    }
+    @Test fun oldTenColumnCsvRemainsReadable() {
+        val rows = CsvCodec.parse(CsvCodec.encode(fixture()).removePrefix("\uFEFF")).map { it.dropLast(1) }
+        val oldCsv = rows.joinToString("\r\n") { row -> row.joinToString(";") { "\"${it.replace("\"", "\"\"")}\"" } }
+        val row = CsvCodec.decode(oldCsv).single()
+        assertEquals("00123456", row.barcode); assertNull(row.productId); assertNotNull(row.date)
     }
 }

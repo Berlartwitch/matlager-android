@@ -6,7 +6,7 @@ import no.berlar.matlager.data.*
 import no.berlar.matlager.reminders.ReminderWorker
 
 class MatlagerApplication : Application() {
-    val database by lazy { Room.databaseBuilder(this, MatlagerDatabase::class.java, "matlager.db").build() }
+    val database by lazy { Room.databaseBuilder(this, MatlagerDatabase::class.java, "matlager.db").addMigrations(MIGRATION_1_2).build() }
     val repository by lazy { InventoryRepository(database) }
     val photos by lazy { PhotoStore(this) }
     val backup by lazy { BackupService(this, repository, photos) }

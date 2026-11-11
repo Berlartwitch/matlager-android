@@ -27,7 +27,7 @@ data class Location(@PrimaryKey val id: String = newId(), val areaId: String, va
 )], indices = [Index(value = ["barcode"], unique = true), Index("preferredLocationId")])
 data class Product(
     @PrimaryKey val id: String = newId(),
-    val barcode: String,
+    val barcode: String?,
     val name: String,
     val imageFile: String? = null,
     val defaultDateKind: String = DateKind.BEST_BEFORE.name,
@@ -43,7 +43,7 @@ data class Batch(
     val productId: String,
     val quantity: Int,
     val dateKind: String,
-    val dateEpochDay: Long,
+    val dateEpochDay: Long?,
     val locationId: String,
     val notes: String = "",
     val createdAt: Long = System.currentTimeMillis()
@@ -91,7 +91,8 @@ object StockRules {
     fun quantity(value: Int) {
         require(value in 1..MAX_QUANTITY) { "Antall må være mellom 1 og $MAX_QUANTITY." }
     }
-    fun date(value: Long) {
+    fun date(value: Long?) {
+        if (value == null) return
         require(value in LocalDate.of(1900, 1, 1).toEpochDay()..LocalDate.of(2200, 12, 31).toEpochDay()) { "Velg en gyldig dato." }
     }
     fun checkedAdd(current: Int, added: Int): Int = Math.addExact(current, added).also(::quantity)
@@ -101,7 +102,7 @@ object StockRules {
         quantity(count)
         require(batches.sumOf { it.quantity.toLong() } >= count) { "Det er ikke så mange varer på lager." }
         var remaining = count
-        return batches.sortedWith(compareBy<Batch> { it.dateEpochDay }.thenBy { it.createdAt }.thenBy { it.id })
+        return batches.sortedWith(compareBy<Batch> { it.dateEpochDay ?: Long.MAX_VALUE }.thenBy { it.createdAt }.thenBy { it.id })
             .mapNotNull { batch ->
                 val taken = minOf(remaining, batch.quantity)
                 remaining -= taken

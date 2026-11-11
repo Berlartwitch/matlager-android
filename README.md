@@ -1,6 +1,6 @@
 # Matlager – Android
 
-En norsk app for matlager: scan strekkoden, velg dato og antall, og legg varen på en navngitt hylle. Data ligger lokalt på telefonen. Ingen konto eller abonnement.
+En norsk app for matlager: legg til med eller uten strekkode, skriv dato eller velg fra kalender, og legg varen på en navngitt hylle. Dato er valgfritt. Data ligger lokalt på telefonen. Ingen konto eller abonnement.
 
 **Leveransestatus:** APK-en er bygget, og signaturen er verifisert. Alle 24 enhetstester og 12 integrasjonstester på Android 15 bestod. Android lint fullførte uten feil. Kamera og varsler må fortsatt prøves på en fysisk telefon. Se [TESTSTATUS.md](TESTSTATUS.md).
 
@@ -29,10 +29,10 @@ For å installere APK manuelt: overfør den til telefonen, åpne filen og tillat
 ## Bruk
 
 1. Åpne **Hyller** → **Ny hylle**. Lag for eksempel området Matbod og Hylle 1.
-2. Velg **Scan vare**, eller skriv strekkoden manuelt.
-3. Første gang: legg inn navn, eventuelt bilde, datotype, dato, antall og hylle.
+2. Velg **Legg til vare** for å åpne kameraet. **Legg til uten strekkode** finnes både på hjemskjermen og øverst til høyre ved kameraet. Du kan fortsatt skrive en kjent strekkode manuelt.
+3. Første gang: legg inn navn, eventuelt bilde, antall og hylle. Dato kan stå tomt. Skriv dato som `15.06.2027` (også `15062027` støttes), eller trykk **Kalender**. Kryssknappen i datofeltet fjerner datoen.
 4. Neste gang huskes navn, bilde, datotype og sist brukte hylle. **Datoen er alltid tom ved en ny registrering.**
-5. Åpne produktet for å se varegruppene. **Ta ut** foreslår eldste dato først. Du kan også velge en bestemt varegruppe.
+5. Åpne produktet for å se varegruppene. **Legg til** registrerer flere av samme produkt, også produkter uten strekkode. **Ta ut** foreslår eldste kjente dato først og bruker varer uten dato etterpå. Du kan også velge en bestemt varegruppe.
 6. **Angre siste uttak** legger tilbake akkurat de enhetene som ble trukket fra. Det siste uttaket kan også angres etter at appen er lukket og åpnet.
 7. **Endre / flytt** på en varegruppe endrer antall, dato, kommentar eller hylle. Den flytter hele varegruppen.
 
@@ -55,7 +55,9 @@ For å installere APK manuelt: overfør den til telefonen, åpne filen og tillat
 
 CSV er UTF-8 med BOM, semikolon, siterte felt og ISO-datoer (`2027-06-15`). Ledende nuller i strekkoder beskyttes med apostrof. Tekst som kan tolkes som Excel-formler, escapes. CSV bruker disse kolonnene i rekkefølge:
 
-`varegruppe_id;strekkode;produktnavn;antall;datotype;dato;omrade;hylle;kommentar;registrert_ms`
+`varegruppe_id;strekkode;produktnavn;antall;datotype;dato;omrade;hylle;kommentar;registrert_ms;produkt_id`
+
+Tomme strekkode- og datofelt betyr at opplysningen mangler. `produkt_id` bevarer identiteten til varer uten strekkode; to ulike produkter med samme navn slås ikke sammen. Import støtter også tidligere eksportfiler med ti kolonner. Sikkerhetskopiformat 2 støtter manglende kode/dato; sikkerhetskopier fra versjon 1 kan fortsatt gjenopprettes.
 
 Importer en fil eksportert fra Matlager, eller bruk nøyaktig disse overskriftene. Importen er tillegg, ikke en oppdatering av eksisterende rader. Bevar `varegruppe_id` ved vanlig eksport/import. Tidligere brukte ID-er huskes selv etter at varen er brukt opp; import av en gammel fil skal ikke gjenopplive forbrukte varer. Identiske rader kontrolleres også. Nye varer bør normalt registreres i appen.
 

@@ -34,4 +34,14 @@ class StockRulesTest {
     @Test fun leadingZeroesArePreserved() { assertEquals("00123456", StockRules.barcode("00123456")) }
     @Test(expected = IllegalArgumentException::class) fun emptyBarcodeIsRejected() { StockRules.barcode("  ") }
     @Test(expected = IllegalArgumentException::class) fun controlCharactersAreRejected() { StockRules.barcode("12\n34") }
+    @Test fun datedStockIsUsedBeforeUnknownDates() {
+        val dated = batch("dated", 2, "2027-06-15")
+        val undated = dated.copy(id = "undated", quantity = 5, dateEpochDay = null, createdAt = 0)
+        assertEquals(listOf(dated, undated.copy(quantity = 1)), StockRules.withdrawal(listOf(undated, dated), 3))
+    }
+    @Test fun unknownDatesUseRegistrationOrder() {
+        val first = batch("first", 2, "2027-06-15").copy(dateEpochDay = null, createdAt = 1)
+        val second = first.copy(id = "second", createdAt = 2)
+        assertEquals(listOf(first.copy(quantity = 1)), StockRules.withdrawal(listOf(second, first), 1))
+    }
 }

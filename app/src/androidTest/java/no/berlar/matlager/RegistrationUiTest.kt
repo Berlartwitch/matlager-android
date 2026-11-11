@@ -1,0 +1,106 @@
+package no.berlar.matlager
+
+import android.Manifest
+import android.os.ParcelFileDescriptor
+import androidx.compose.ui.test.*
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.test.espresso.Espresso
+import androidx.test.espresso.action.ViewActions
+import androidx.test.espresso.matcher.ViewMatchers
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import androidx.test.rule.GrantPermissionRule
+import kotlinx.coroutines.runBlocking
+import no.berlar.matlager.data.*
+import org.junit.*
+import org.junit.Assert.*
+import org.junit.runner.RunWith
+import java.time.LocalDate
+
+@RunWith(AndroidJUnit4::class)
+class RegistrationUiTest {
+    @get:Rule val permission = GrantPermissionRule.grant(Manifest.permission.CAMERA)
+    @get:Rule val screen = createAndroidComposeRule<MainActivity>()
+    private val repo get() = (screen.activity.application as MatlagerApplication).repository
+
+    @Before fun prepare() {
+        clear()
+        runBlocking { repo.quickLocation("Testområde", "Hylle 1") }
+        screen.waitUntil(15_000) { screen.onAllNodesWithText("Legg til vare").fetchSemanticsNodes().isNotEmpty() }
+    }
+    @After fun finish() { clear() }
+    private fun clear() = runBlocking {
+        repo.write {
+            repo.dao.clearUndo(); repo.dao.clearBatches(); repo.dao.clearSeen()
+            repo.dao.clearProducts(); repo.dao.clearLocations(); repo.dao.clearAreas()
+            repo.dao.setSettings(AppSettings())
+        }
+    }
+    private fun chooseShelf() {
+        Espresso.closeSoftKeyboard()
+        screen.onNodeWithText("Velg …").performScrollTo().performClick()
+        screen.onNodeWithText("Testområde / Hylle 1").performClick()
+    }
+    private fun save() {
+        Espresso.closeSoftKeyboard()
+        screen.onNodeWithText("Lagre på lager").performScrollTo().performClick()
+    }
+    private fun waitForDetails() {
+        screen.waitUntil(10_000) { screen.onAllNodesWithText("Endre / flytt").fetchSemanticsNodes().isNotEmpty() }
+    }
+    private fun screenshot(name: String) {
+        screen.waitForIdle()
+        ParcelFileDescriptor.AutoCloseInputStream(InstrumentationRegistry.getInstrumentation().uiAutomation
+            .executeShellCommand("screencap -p /sdcard/$name.png")).use { it.readBytes() }
+    }
+
+    @Test fun scannerShortcutSavesWithoutBarcodeOrDateAndReusesProduct() {
+        screen.onNodeWithText("Legg til vare").performClick()
+        screen.onNodeWithText("Hold strekkoden foran kameraet").assertExists()
+        screen.onNodeWithText("Legg til uten strekkode").assertIsDisplayed()
+        screenshot("matlager-scanner")
+        screen.onNodeWithText("Legg til uten strekkode").performClick()
+        screen.onNodeWithText("Produktnavn").performTextInput("Ris uten kode")
+        chooseShelf()
+        screen.onNodeWithText("Dato (valgfritt)").performScrollTo()
+        screen.onNodeWithText("Kalender").assertExists()
+        screenshot("matlager-add")
+        save()
+        waitForDetails()
+        screen.onNodeWithText("Uten dato").assertExists()
+        val first = runBlocking { repo.dao.snapshot() }
+        assertNull(first.products.single().barcode); assertNull(first.batches.single().dateEpochDay)
+        screen.onNodeWithText("Legg til", substring = false).performClick()
+        screen.onNodeWithText("Produktnavn").assertTextContains("Ris uten kode")
+        screen.onNodeWithText("Dato (valgfritt)").performScrollTo().performTextInput("15.06.2027")
+        save()
+        waitForDetails()
+        val after = runBlocking { repo.dao.snapshot() }
+        assertEquals(1, after.products.size); assertEquals(2L, after.total(first.products.single().id))
+        assertTrue(after.batches.any { it.dateEpochDay == LocalDate.of(2027, 6, 15).toEpochDay() })
+    }
+
+    @Test fun typedDateIsValidatedCalendarCanConfirmItAndDateCanBeRemoved() {
+        screen.onNodeWithText("Legg til uten strekkode").performScrollTo().performClick()
+        screen.onNodeWithText("Produktnavn").performTextInput("Sukker")
+        chooseShelf()
+        screen.onNodeWithText("Dato (valgfritt)").performScrollTo().performTextInput("31.02.2027")
+        save()
+        screen.waitForIdle()
+        assertTrue(runBlocking { repo.dao.products().isEmpty() })
+        screen.onNodeWithText("Dato (valgfritt)").performScrollTo().performTextReplacement("15.06.2027")
+        Espresso.closeSoftKeyboard()
+        screen.onNodeWithText("Kalender").performScrollTo().performClick()
+        Espresso.onView(ViewMatchers.withId(android.R.id.button1)).perform(ViewActions.click())
+        screen.onNodeWithText("Dato (valgfritt)").assertTextContains("15.06.2027")
+        screenshot("matlager-date")
+        save()
+        waitForDetails()
+        assertEquals(LocalDate.of(2027, 6, 15).toEpochDay(), runBlocking { repo.dao.batches().single().dateEpochDay })
+        screen.onNodeWithText("Endre / flytt").performScrollTo().performClick()
+        screen.onNodeWithContentDescription("Fjern dato").performScrollTo().performClick()
+        screen.onNodeWithText("Lagre", substring = false).performClick()
+        screen.waitUntil(10_000) { runBlocking { repo.dao.batches().single().dateEpochDay == null } }
+        screen.onNodeWithText("Uten dato").assertExists()
+    }
+}

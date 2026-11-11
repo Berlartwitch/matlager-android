@@ -4,6 +4,7 @@ import android.app.DatePickerDialog
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
@@ -11,18 +12,18 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
 import no.berlar.matlager.data.*
 import java.time.LocalDate
-import java.time.format.DateTimeFormatter
 
-val dateFormat: DateTimeFormatter = DateTimeFormatter.ofPattern("dd.MM.yyyy")
-fun formattedDate(day: Long) = LocalDate.ofEpochDay(day).format(dateFormat)
+fun formattedDate(day: Long?) = if (day == null) "Uten dato" else DateEntry.format(day)
 
 @Composable fun ProductImage(product: Product?, model: MatlagerViewModel, modifier: Modifier = Modifier, imageName: String? = product?.imageFile) {
     Box(modifier.size(64.dp).clip(RoundedCornerShape(16.dp)).background(MaterialTheme.colorScheme.surfaceVariant), contentAlignment = Alignment.Center) {
@@ -33,14 +34,15 @@ fun formattedDate(day: Long) = LocalDate.ofEpochDay(day).format(dateFormat)
 }
 
 @Composable fun DateBadge(batch: Batch, today: Long, days: Int = 7) {
-    val delta = batch.dateEpochDay - today
+    val delta = batch.dateEpochDay?.minus(today)
     val (background, foreground) = when {
+        delta == null -> MaterialTheme.colorScheme.surfaceVariant to MaterialTheme.colorScheme.onSurfaceVariant
         delta < 0 -> Color(0xFFFFDAD6) to Color(0xFF8F1D18)
         delta <= days -> Color(0xFFFFE8A3) to Color(0xFF5A4300)
         else -> Color(0xFFD8EDD5) to Color(0xFF234C2C)
     }
     Surface(color = background, contentColor = foreground, shape = RoundedCornerShape(8.dp)) {
-        Text("${DateKind.parse(batch.dateKind).label} ${formattedDate(batch.dateEpochDay)}",
+        Text(if (delta == null) "Uten dato" else "${DateKind.parse(batch.dateKind).label} ${formattedDate(batch.dateEpochDay)}",
             Modifier.padding(horizontal = 10.dp, vertical = 6.dp), style = MaterialTheme.typography.labelMedium)
     }
 }
@@ -71,18 +73,30 @@ fun formattedDate(day: Long) = LocalDate.ofEpochDay(day).format(dateFormat)
     }
 }
 
-@Composable fun DateInput(value: Long?, onChange: (Long) -> Unit) {
+@Composable fun DateInput(value: String, onChange: (String) -> Unit) {
     val context = LocalContext.current
-    OutlinedButton(onClick = {
-        val initial = value?.let(LocalDate::ofEpochDay) ?: LocalDate.now()
-        DatePickerDialog(context, { _, year, month, day -> onChange(LocalDate.of(year, month + 1, day).toEpochDay()) },
+    var focused by remember { mutableStateOf(false) }
+    val parsed = remember(value) { runCatching { DateEntry.parse(value) } }
+    val showError = parsed.isFailure && (!focused || value.length >= 10)
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        OutlinedTextField(value, { if (it.length <= 20) onChange(it) },
+            Modifier.fillMaxWidth().onFocusChanged { focused = it.isFocused },
+            label = { Text("Dato (valgfritt)") }, placeholder = { Text("DD.MM.ÅÅÅÅ") },
+            singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+            isError = showError,
+            supportingText = { Text(if (showError) parsed.exceptionOrNull()?.message.orEmpty() else "La feltet stå tomt for å legge til uten dato.") },
+            trailingIcon = { if (value.isNotEmpty()) IconButton({ onChange("") }) { Icon(Icons.Outlined.Close, "Fjern dato") } })
+        OutlinedButton(onClick = {
+        val initial = parsed.getOrNull()?.let(LocalDate::ofEpochDay) ?: LocalDate.now()
+        DatePickerDialog(context, { _, year, month, day -> onChange(DateEntry.format(LocalDate.of(year, month + 1, day).toEpochDay())) },
             initial.year, initial.monthValue - 1, initial.dayOfMonth).apply {
                 datePicker.minDate = LocalDate.of(1900, 1, 1).atStartOfDay(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli()
                 datePicker.maxDate = LocalDate.of(2200, 12, 31).atStartOfDay(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli()
             }.show()
-    }, modifier = Modifier.fillMaxWidth().heightIn(min = 54.dp)) {
+        }, modifier = Modifier.align(Alignment.End).heightIn(min = 48.dp)) {
         Icon(Icons.Outlined.CalendarMonth, null); Spacer(Modifier.width(8.dp))
-        Text(value?.let(::formattedDate) ?: "Velg dato på pakken")
+        Text("Kalender")
+        }
     }
 }
 

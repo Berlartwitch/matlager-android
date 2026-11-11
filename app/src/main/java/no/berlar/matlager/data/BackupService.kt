@@ -30,12 +30,14 @@ class BackupService(private val context: Context, private val repository: Invent
         val dao = repository.dao
         for (row in rows) {
             val id = row.batchId.ifBlank {
-                UUID.nameUUIDFromBytes(listOf(row.barcode, row.date, row.kind.name, row.area, row.shelf,
+                UUID.nameUUIDFromBytes(listOf(row.barcode ?: row.productId, row.date, row.kind.name, row.area, row.shelf,
                     row.quantity, row.notes, row.createdAt).joinToString("\u0000").toByteArray(Charsets.UTF_8)).toString()
             }
             if (dao.hasSeen(id)) {
                 val old = dao.batch(id)
-                require(old == null || dao.product(old.productId)?.barcode == row.barcode) { "En varegruppe-ID tilhører et annet produkt. Importen ble avbrutt." }
+                val oldProduct = old?.let { dao.product(it.productId) }
+                require(old == null || if (row.barcode != null) oldProduct?.barcode == row.barcode
+                    else oldProduct?.id == row.productId && oldProduct?.barcode == null) { "En varegruppe-ID tilhører et annet produkt. Importen ble avbrutt." }
                 skipped++
                 continue
             }
@@ -43,8 +45,9 @@ class BackupService(private val context: Context, private val repository: Invent
                 ?: Area(name = row.area).also { dao.insertArea(it) }
             val location = dao.locations().firstOrNull { it.areaId == area.id && it.name.equals(row.shelf, true) }
                 ?: Location(areaId = area.id, name = row.shelf).also { dao.insertLocation(it) }
-            val existing = dao.productByBarcode(row.barcode)
-            val product = existing ?: Product(barcode = row.barcode, name = row.name, defaultDateKind = row.kind.name,
+            val existing = if (row.barcode != null) dao.productByBarcode(row.barcode) else row.productId?.let { dao.product(it) }
+            require(existing == null || existing.barcode == row.barcode) { "Produkt-ID-en tilhører en annen strekkode." }
+            val product = existing ?: Product(id = row.productId ?: newId(), barcode = row.barcode, name = row.name, defaultDateKind = row.kind.name,
                 preferredLocationId = location.id).also { dao.insertProduct(it) }
             // Same exported stock under a changed/missing ID must not be counted a second time.
             val same = dao.stock(product.id).any { it.locationId == location.id && it.dateEpochDay == row.date &&

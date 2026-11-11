@@ -130,4 +130,46 @@ class InventoryIntegrationTest {
             assertEquals(7L, disk.dao().snapshot().total(id))
         } finally { disk.close(); context.deleteDatabase(name) }
     }
+    @Test fun manualProductsStaySeparateAndCanBeReplenishedById() = runBlocking<Unit> {
+        val first = repo.saveProductAndBatch(null, "Ris", null, DateKind.BEST_BEFORE, shelf, null, 2, "")
+        val second = repo.saveProductAndBatch(null, "Ris", null, DateKind.BEST_BEFORE, shelf, null, 3, "")
+        assertNotEquals(first, second)
+        val again = repo.saveProductAndBatch(null, "Ris", null, DateKind.BEST_BEFORE, shelf, day, 1, "", first)
+        assertEquals(first, again); assertEquals(2, repo.dao.products().size)
+        assertEquals(3L, repo.dao.snapshot().total(first)); assertEquals(3L, repo.dao.snapshot().total(second))
+        assertEquals(listOf(day, null), repo.dao.stock(first).map { it.dateEpochDay })
+    }
+    @Test fun undatedStockCanBeEditedConsumedAndUndone() = runBlocking<Unit> {
+        val id = add()
+        repo.editBatch(repo.dao.stock(id).single().copy(dateEpochDay = null))
+        repo.withdraw(id, 3); assertTrue(repo.dao.stock(id).isEmpty())
+        repo.undoWithdrawal(); assertNull(repo.dao.stock(id).single().dateEpochDay)
+        assertEquals(3, repo.dao.stock(id).single().quantity)
+    }
+    @Test fun noBarcodeCsvKeepsSeparateIdentitiesAndIsIdempotent() = runBlocking<Unit> {
+        val first = repo.saveProductAndBatch(null, "Ris", null, DateKind.BEST_BEFORE, shelf, null, 2, "")
+        val second = repo.saveProductAndBatch(null, "Ris", null, DateKind.BEST_BEFORE, shelf, null, 3, "")
+        val rows = CsvCodec.decode(CsvCodec.encode(repo.dao.snapshot()))
+        val target = Room.inMemoryDatabaseBuilder(context, MatlagerDatabase::class.java).build()
+        try {
+            val service = BackupService(context, InventoryRepository(target), PhotoStore(context))
+            assertEquals(2, service.importCsv(rows).added); assertEquals(2, service.importCsv(rows).skipped)
+            val data = target.dao().snapshot()
+            assertEquals(2, data.products.size); assertEquals(2L, data.total(first)); assertEquals(3L, data.total(second))
+            val targetRepo = InventoryRepository(target)
+            targetRepo.withdraw(first, 2)
+            assertEquals(0, service.importCsv(rows).added); assertTrue(target.dao().stock(first).isEmpty())
+        } finally { target.close() }
+    }
+    @Test fun backupRestoresNoBarcodeAndNoDate() = runBlocking<Unit> {
+        val id = repo.saveProductAndBatch(null, "Hjemmelaget syltetøy", null, DateKind.BEST_BEFORE, shelf, null, 2, "")
+        val service = BackupService(context, repo, PhotoStore(context))
+        val file = File(context.cacheDir, "manual-backup-${newId()}.zip")
+        try {
+            service.backup(Uri.fromFile(file)); repo.withdraw(id, 2)
+            service.restore(service.prepareRestore(Uri.fromFile(file)))
+            assertNull(repo.dao.product(id)?.barcode); assertNull(repo.dao.stock(id).single().dateEpochDay)
+            assertEquals(2L, repo.dao.snapshot().total(id))
+        } finally { file.delete() }
+    }
 }
