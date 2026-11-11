@@ -1,0 +1,66 @@
+name: Matlager for iPhone
+on:
+  workflow_dispatch:
+  push:
+    branches: [ios]
+    paths:
+      - 'ios/**'
+      - '.github/workflows/ios.yml'
+permissions:
+  contents: read
+jobs:
+  ios:
+    runs-on: macos-15
+    timeout-minutes: 25
+    defaults:
+      run:
+        working-directory: ios
+    steps:
+      - uses: actions/checkout@v4
+      - name: Velg iPhone-simulator
+        id: simulator
+        run: |
+          xcodebuild -version
+          xcrun simctl list devices available --json > "$RUNNER_TEMP/simulators.json"
+          device="$(python3 -c 'import json,sys; runtimes=json.load(open(sys.argv[1]))["devices"]; print(next(d["udid"] for k in sorted(runtimes, reverse=True) if ".iOS-" in k for d in runtimes[k] if d["name"].startswith("iPhone")))' "$RUNNER_TEMP/simulators.json")"
+          echo "id=$device" >> "$GITHUB_OUTPUT"
+          xcrun simctl boot "$device"
+          xcrun simctl bootstatus "$device" -b
+      - name: Bygg og test i simulator
+        env:
+          DEVICE: ${{ steps.simulator.outputs.id }}
+        run: |
+          xcodebuild test -project Matlager.xcodeproj -scheme Matlager \
+            -destination "platform=iOS Simulator,id=$DEVICE" \
+            -derivedDataPath "$RUNNER_TEMP/matlager-build" \
+            -resultBundlePath "$RUNNER_TEMP/Matlager.xcresult" \
+            -parallel-testing-enabled NO
+      - name: Bygg for fysisk iPhone
+        run: |
+          xcodebuild build -project Matlager.xcodeproj -scheme Matlager \
+            -destination 'generic/platform=iOS' -configuration Release \
+            -derivedDataPath "$RUNNER_TEMP/matlager-device" CODE_SIGNING_ALLOWED=NO
+      - name: Kontroller oppstart og pakk simulatorappen
+        env:
+          DEVICE: ${{ steps.simulator.outputs.id }}
+        run: |
+          xcrun simctl status_bar "$DEVICE" override --time '9:41' --dataNetwork wifi --wifiMode active --wifiBars 3 --cellularMode active --cellularBars 4 --batteryState unplugged --batteryLevel 100
+          xcrun simctl terminate "$DEVICE" no.berlar.matlager || true
+          xcrun simctl launch "$DEVICE" no.berlar.matlager
+          sleep 3
+          xcrun simctl io "$DEVICE" screenshot "$RUNNER_TEMP/Matlager-iPhone.png"
+          ditto -c -k --sequesterRsrc --keepParent "$RUNNER_TEMP/matlager-build/Build/Products/Debug-iphonesimulator/Matlager.app" "$RUNNER_TEMP/Matlager-simulator.zip"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Matlager-iOS-testresultater
+          path: |
+            ${{ runner.temp }}/Matlager.xcresult
+            ${{ runner.temp }}/Matlager-iPhone.png
+          if-no-files-found: warn
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Matlager-iOS-simulator
+          path: ${{ runner.temp }}/Matlager-simulator.zip
+          if-no-files-found: error
+

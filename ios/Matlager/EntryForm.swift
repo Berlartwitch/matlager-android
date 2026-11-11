@@ -1,0 +1,386 @@
+import AVFoundation
+import ImageIO
+import PhotosUI
+import SwiftUI
+import Vision
+import VisionKit
+
+enum StartEntry: String, Identifiable {
+    case scan, manual
+    var id: Self { self }
+}
+
+struct EntryDraft: Identifiable {
+    var id = newID()
+    var product: Product
+    var batch: Batch?
+    var productOnly = false
+}
+
+struct EntrySheet: View {
+    @EnvironmentObject private var store: StockStore
+    @Environment(\.dismiss) private var dismiss
+    var start: StartEntry
+    @State private var draft: EntryDraft?
+    @State private var manualCode = ""
+    @State private var error: String?
+    @State private var cameraMessage: String?
+    @State private var cameraReady = false
+
+    var body: some View {
+        NavigationStack {
+            if let draft {
+                EntryForm(draft: draft)
+            } else if start == .manual {
+                EntryForm(draft: EntryDraft(product: Product(name: "")))
+            } else {
+                VStack(spacing: 16) {
+                    if cameraReady {
+                        BarcodeCamera(onCode: { openForm(code: $0) }, onError: { message in
+                            cameraMessage = message
+                            cameraReady = false
+                        })
+                        .clipShape(.rect(cornerRadius: 14))
+                        .frame(minHeight: 150)
+                        .accessibilityLabel("Strekkodeskanner")
+                    } else if let cameraMessage {
+                        ContentUnavailableView("Kameraet er utilgjengelig", systemImage: "camera",
+                                               description: Text(cameraMessage))
+                    } else {
+                        ProgressView("Åpner kameraet").frame(maxHeight: .infinity)
+                    }
+                    TextField("Skriv inn strekkode", text: $manualCode)
+                        .textFieldStyle(.roundedBorder)
+                        .textInputAutocapitalization(.never)
+                        .autocorrectionDisabled()
+                        .submitLabel(.go)
+                        .onSubmit { openForm(code: manualCode) }
+                    Button("Bruk strekkode") { openForm(code: manualCode) }
+                        .buttonStyle(.borderedProminent)
+                        .disabled(manualCode.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                }
+                .padding()
+                .navigationTitle("Legg til vare")
+                .navigationBarTitleDisplayMode(.inline)
+                .toolbar {
+                    ToolbarItem(placement: .cancellationAction) { Button("Avbryt") { dismiss() } }
+                    ToolbarItem(placement: .primaryAction) {
+                        Button("Legg til uten strekkode") {
+                            draft = EntryDraft(product: Product(name: ""))
+                        }
+                        .font(.subheadline)
+                    }
+                }
+                .task {
+                    guard DataScannerViewController.isSupported else {
+                        cameraMessage = "Skriv inn koden eller legg til varen uten strekkode."
+                        return
+                    }
+                    let allowed = await AVCaptureDevice.requestAccess(for: .video)
+                    guard !Task.isCancelled else { return }
+                    cameraReady = allowed && DataScannerViewController.isAvailable
+                    if !cameraReady { cameraMessage = "Gi Matlager kameratilgang i Innstillinger, eller skriv inn koden." }
+                }
+                .stockError($error)
+            }
+        }
+    }
+
+    private func openForm(code: String) {
+        do {
+            let normalized = try normalizedBarcode(code)
+            let product = store.inventory.products.first { $0.barcode == normalized }
+                ?? Product(barcode: normalized, name: "")
+            draft = EntryDraft(product: product)
+        } catch {
+            self.error = error.localizedDescription
+        }
+    }
+}
+
+private struct BarcodeCamera: UIViewControllerRepresentable {
+    var onCode: (String) -> Void
+    var onError: (String) -> Void
+
+    func makeCoordinator() -> Coordinator { Coordinator(onCode: onCode, onError: onError) }
+
+    func makeUIViewController(context: Context) -> DataScannerViewController {
+        let scanner = DataScannerViewController(
+            recognizedDataTypes: [.barcode(symbologies: [.ean13, .ean8, .upce, .code128])],
+            qualityLevel: .balanced,
+            recognizesMultipleItems: false,
+            isHighlightingEnabled: true
+        )
+        scanner.delegate = context.coordinator
+        let coordinator = context.coordinator
+        Task { @MainActor [weak scanner, weak coordinator] in
+            guard let scanner, let coordinator, coordinator.active else { return }
+            do { try scanner.startScanning() }
+            catch { coordinator.onError("Skriv inn koden eller legg til varen uten strekkode.") }
+        }
+        return scanner
+    }
+
+    func updateUIViewController(_ scanner: DataScannerViewController, context: Context) {}
+
+    static func dismantleUIViewController(_ scanner: DataScannerViewController, coordinator: Coordinator) {
+        coordinator.active = false
+        scanner.stopScanning()
+    }
+
+    @MainActor
+    final class Coordinator: NSObject, DataScannerViewControllerDelegate {
+        let onCode: (String) -> Void
+        let onError: (String) -> Void
+        var active = true
+
+        init(onCode: @escaping (String) -> Void, onError: @escaping (String) -> Void) {
+            self.onCode = onCode
+            self.onError = onError
+        }
+
+        func dataScanner(_ scanner: DataScannerViewController, didAdd addedItems: [RecognizedItem], allItems: [RecognizedItem]) {
+            guard active else { return }
+            for item in addedItems {
+                if case .barcode(let barcode) = item, let code = barcode.payloadStringValue,
+                   (try? normalizedBarcode(code)) != nil {
+                    active = false
+                    scanner.stopScanning()
+                    onCode(code)
+                    return
+                }
+            }
+        }
+
+        func dataScanner(_ scanner: DataScannerViewController, becameUnavailableWithError error: DataScannerViewController.ScanningUnavailable) {
+            if active { onError("Skriv inn koden eller legg til varen uten strekkode.") }
+        }
+    }
+}
+
+struct EntryForm: View {
+    @EnvironmentObject private var store: StockStore
+    @Environment(\.dismiss) private var dismiss
+    let draft: EntryDraft
+    @State private var product: Product
+    @State private var kind: DateKind
+    @State private var quantity: String
+    @State private var dateText: String
+    @State private var location: String
+    @State private var notes: String
+    @State private var calendarDate = Date()
+    @State private var showCalendar = false
+    @State private var newShelf = false
+    @State private var showCamera = false
+    @State private var pickerItem: PhotosPickerItem?
+    @State private var photo: Data?
+    @State private var loadingPhoto = false
+    @State private var error: String?
+
+    init(draft: EntryDraft) {
+        self.draft = draft
+        let batch = draft.batch
+        _product = State(initialValue: draft.product)
+        _kind = State(initialValue: batch?.dateKind ?? draft.product.defaultDateKind)
+        _quantity = State(initialValue: String(batch?.quantity ?? 1))
+        _dateText = State(initialValue: batch?.dateEpochDay.map { StockDate.text($0) } ?? "")
+        _location = State(initialValue: batch?.locationId ?? draft.product.preferredLocationId ?? "")
+        _notes = State(initialValue: batch?.notes ?? "")
+    }
+
+    var body: some View {
+        Form {
+            if draft.batch == nil {
+                Section("Produkt") {
+                    TextField("Produktnavn", text: $product.name)
+                    if let code = product.barcode { LabeledContent("Strekkode", value: code) }
+                    ProductImage(filename: product.imageFile, preview: photo)
+                        .frame(width: 96, height: 96)
+                        .clipShape(.rect(cornerRadius: 12))
+                    PhotosPicker(selection: $pickerItem, matching: .images) {
+                        Label("Velg bilde", systemImage: "photo")
+                    }
+                    if UIImagePickerController.isSourceTypeAvailable(.camera) {
+                        Button("Ta bilde", systemImage: "camera") { showCamera = true }
+                    }
+                    if photo != nil || product.imageFile != nil {
+                        Button("Fjern bilde", role: .destructive) {
+                            pickerItem = nil
+                            photo = nil
+                            product.imageFile = nil
+                        }
+                    }
+                }
+            }
+            if !draft.productOnly {
+                Section("Varegruppe") {
+                    TextField("Antall", text: $quantity).keyboardType(.numberPad)
+                    Picker("Datotype", selection: $kind) {
+                        ForEach(DateKind.allCases) { Text($0.label).tag($0) }
+                    }
+                    HStack {
+                        TextField("Dato (valgfritt)", text: $dateText, prompt: Text("DD.MM.ÅÅÅÅ"))
+                            .accessibilityIdentifier("stock-date")
+                            .keyboardType(.numbersAndPunctuation)
+                            .onChange(of: dateText) { _, _ in error = nil }
+                        if !dateText.isEmpty {
+                            Button {
+                                dateText = ""
+                            } label: { Image(systemName: "xmark.circle.fill") }
+                                .buttonStyle(.borderless)
+                                .accessibilityLabel("Fjern dato")
+                        }
+                    }
+                    Button("Kalender", systemImage: "calendar") {
+                        calendarDate = (try? StockDate.parse(dateText)).map(StockDate.localDate) ?? Date()
+                        showCalendar = true
+                    }
+                    Picker("Lagerplass", selection: $location) {
+                        Text("Velg lagerplass").tag("")
+                        ForEach(store.inventory.locations) { shelf in
+                            Text(store.inventory.locationName(shelf.id)).tag(shelf.id)
+                        }
+                    }
+                    Button("Ny hylle", systemImage: "plus") { newShelf = true }
+                    TextField("Kommentar (valgfritt)", text: $notes, axis: .vertical)
+                }
+            } else {
+                Section("Standardvalg") {
+                    Picker("Datotype", selection: $kind) {
+                        ForEach(DateKind.allCases) { Text($0.label).tag($0) }
+                    }
+                    Picker("Foretrukket lagerplass", selection: $location) {
+                        Text("Ingen standard").tag("")
+                        ForEach(store.inventory.locations) { shelf in
+                            Text(store.inventory.locationName(shelf.id)).tag(shelf.id)
+                        }
+                    }
+                }
+            }
+            if let error { Text(error).foregroundStyle(.red) }
+        }
+        .navigationTitle(draft.productOnly ? "Endre produkt" : draft.batch == nil ? "Legg til vare" : "Endre varegruppe")
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            ToolbarItem(placement: .cancellationAction) { Button("Avbryt") { dismiss() } }
+            ToolbarItem(placement: .confirmationAction) {
+                Button("Lagre", action: save).disabled(loadingPhoto)
+            }
+        }
+        .sheet(isPresented: $newShelf) {
+            NavigationStack { ShelfForm { location = $0 } }
+        }
+        .sheet(isPresented: $showCalendar) {
+            NavigationStack {
+                DatePicker("Velg dato", selection: $calendarDate,
+                           in: StockDate.localDate(StockDate.allowed.lowerBound)...StockDate.localDate(StockDate.allowed.upperBound),
+                           displayedComponents: .date)
+                    .datePickerStyle(.graphical)
+                    .padding()
+                    .navigationTitle("Kalender")
+                    .navigationBarTitleDisplayMode(.inline)
+                    .toolbar {
+                        ToolbarItem(placement: .cancellationAction) { Button("Avbryt") { showCalendar = false } }
+                        ToolbarItem(placement: .confirmationAction) {
+                            Button("Bruk dato") {
+                                dateText = StockDate.text(StockDate.day(calendarDate))
+                                showCalendar = false
+                            }
+                        }
+                    }
+            }
+            .presentationDetents([.large])
+        }
+        .fullScreenCover(isPresented: $showCamera) {
+            ProductCamera { image in
+                showCamera = false
+                if let image { photo = jpegThumbnail(image) }
+            }
+            .ignoresSafeArea()
+        }
+        .task(id: pickerItem) {
+            guard let pickerItem else { loadingPhoto = false; return }
+            loadingPhoto = true
+            defer { if !Task.isCancelled { loadingPhoto = false } }
+            do {
+                guard let data = try await pickerItem.loadTransferable(type: Data.self),
+                      let source = CGImageSourceCreateWithData(data as CFData, nil),
+                      let thumbnail = CGImageSourceCreateThumbnailAtIndex(source, 0, [
+                        kCGImageSourceCreateThumbnailFromImageAlways: true,
+                        kCGImageSourceCreateThumbnailWithTransform: true,
+                        kCGImageSourceThumbnailMaxPixelSize: 1200
+                      ] as CFDictionary),
+                      let jpeg = UIImage(cgImage: thumbnail).jpegData(compressionQuality: 0.82) else {
+                    throw InventoryError("Kunne ikke åpne bildet.")
+                }
+                if !Task.isCancelled { photo = jpeg }
+            } catch {
+                if !Task.isCancelled { self.error = error.localizedDescription }
+            }
+        }
+    }
+
+    private func save() {
+        do {
+            var updated = product
+            updated.defaultDateKind = kind
+            updated.preferredLocationId = location.isEmpty ? nil : location
+            var batch: Batch?
+            if !draft.productOnly {
+                guard let count = Int(quantity), (1...1_000_000).contains(count) else {
+                    throw InventoryError("Antall må være mellom 1 og 1 000 000.")
+                }
+                guard store.inventory.locations.contains(where: { $0.id == location }) else {
+                    throw InventoryError("Velg eller opprett en lagerplass.")
+                }
+                batch = Batch(id: draft.batch?.id ?? newID(), productId: product.id, quantity: count,
+                              dateKind: kind, dateEpochDay: try StockDate.parse(dateText), locationId: location,
+                              notes: notes.trimmingCharacters(in: .whitespacesAndNewlines),
+                              createdAt: draft.batch?.createdAt ?? Int64(Date().timeIntervalSince1970 * 1000))
+            }
+            try store.save(product: updated, batch: batch, photo: photo)
+            dismiss()
+        } catch {
+            self.error = error.localizedDescription
+        }
+    }
+}
+
+private func jpegThumbnail(_ image: UIImage) -> Data? {
+    let longest = max(image.size.width, image.size.height)
+    guard longest > 0 else { return nil }
+    let scale = min(1, 1200 / longest)
+    let size = CGSize(width: image.size.width * scale, height: image.size.height * scale)
+    let format = UIGraphicsImageRendererFormat()
+    format.scale = 1
+    let scaled = UIGraphicsImageRenderer(size: size, format: format).image { _ in
+        image.draw(in: CGRect(origin: .zero, size: size))
+    }
+    return scaled.jpegData(compressionQuality: 0.82)
+}
+
+private struct ProductCamera: UIViewControllerRepresentable {
+    var complete: (UIImage?) -> Void
+
+    func makeCoordinator() -> Coordinator { Coordinator(complete: complete) }
+
+    func makeUIViewController(context: Context) -> UIImagePickerController {
+        let picker = UIImagePickerController()
+        picker.sourceType = .camera
+        picker.delegate = context.coordinator
+        return picker
+    }
+
+    func updateUIViewController(_ picker: UIImagePickerController, context: Context) {}
+
+    @MainActor
+    final class Coordinator: NSObject, UIImagePickerControllerDelegate, UINavigationControllerDelegate {
+        let complete: (UIImage?) -> Void
+        init(complete: @escaping (UIImage?) -> Void) { self.complete = complete }
+        func imagePickerControllerDidCancel(_ picker: UIImagePickerController) { complete(nil) }
+        func imagePickerController(_ picker: UIImagePickerController, didFinishPickingMediaWithInfo info: [UIImagePickerController.InfoKey: Any]) {
+            complete(info[.originalImage] as? UIImage)
+        }
+    }
+}
+
