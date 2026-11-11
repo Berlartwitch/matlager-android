@@ -98,7 +98,7 @@ struct ProductScreen: View {
     }
 }
 
-private struct WithdrawalForm: View {
+struct WithdrawalForm: View {
     @EnvironmentObject private var store: StockStore
     @Environment(\.dismiss) private var dismiss
     var productID: String
@@ -138,7 +138,14 @@ struct ShelvesScreen: View {
     @State private var newShelf = false
     @State private var editing: Shelf?
     @State private var deleteShelf: Shelf?
+    @State private var areaDraft: AreaDraft?
+    @State private var deleteArea: Area?
     @State private var error: String?
+
+    private struct AreaDraft: Identifiable {
+        var id = newID()
+        var area: Area?
+    }
 
     var body: some View {
         List {
@@ -160,6 +167,15 @@ struct ShelvesScreen: View {
                     }
                 }
             }
+            Section("Områder") {
+                ForEach(store.inventory.areas) { area in
+                    Menu(area.name) {
+                        Button("Endre navn", systemImage: "pencil") { areaDraft = AreaDraft(area: area) }
+                        Button("Slett område", systemImage: "trash", role: .destructive) { deleteArea = area }
+                    }
+                }
+                Button("Nytt område", systemImage: "plus") { areaDraft = AreaDraft() }
+            }
         }
         .navigationTitle("Hyller")
         .toolbar { Button("Ny hylle", systemImage: "plus") { newShelf = true } }
@@ -171,6 +187,9 @@ struct ShelvesScreen: View {
                 ShelfForm(existing: shelf, areaName: store.inventory.areas.first { $0.id == shelf.areaId }?.name ?? "")
             }
         }
+        .sheet(item: $areaDraft) { draft in
+            NavigationStack { AreaForm(area: draft.area) }
+        }
         .confirmationDialog("Slette hyllen?", isPresented: Binding(
             get: { deleteShelf != nil }, set: { if !$0 { deleteShelf = nil } }
         ), presenting: deleteShelf) { shelf in
@@ -179,7 +198,48 @@ struct ShelvesScreen: View {
                 catch { self.error = error.localizedDescription }
             }
         }
+        .confirmationDialog("Slette området?", isPresented: Binding(
+            get: { deleteArea != nil }, set: { if !$0 { deleteArea = nil } }
+        ), presenting: deleteArea) { area in
+            Button("Slett", role: .destructive) {
+                do { try store.deleteArea(area) }
+                catch { self.error = error.localizedDescription }
+            }
+        }
         .stockError($error)
+    }
+}
+
+private struct AreaForm: View {
+    @EnvironmentObject private var store: StockStore
+    @Environment(\.dismiss) private var dismiss
+    let area: Area?
+    @State private var name: String
+    @State private var error: String?
+
+    init(area: Area?) {
+        self.area = area
+        _name = State(initialValue: area?.name ?? "")
+    }
+
+    var body: some View {
+        Form {
+            TextField("Områdenavn", text: $name)
+            if let error { Text(error).foregroundStyle(.red) }
+        }
+        .navigationTitle(area == nil ? "Nytt område" : "Endre område")
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            ToolbarItem(placement: .cancellationAction) { Button("Avbryt") { dismiss() } }
+            ToolbarItem(placement: .confirmationAction) {
+                Button("Lagre") {
+                    do {
+                        try store.saveArea(name: name, id: area?.id)
+                        dismiss()
+                    } catch { self.error = error.localizedDescription }
+                }
+            }
+        }
     }
 }
 

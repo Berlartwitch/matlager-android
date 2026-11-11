@@ -18,7 +18,7 @@ Velg **Innstillinger → Lagre sikkerhetskopi** på Android. Overfør ZIP-filen 
 
 **Legg til vare** åpner skanneren. Bruk **Legg til uten strekkode** eller skriv inn koden hvis kameraet ikke kan brukes. Du kan legge til både mat og andre ting med navn og valgfritt bilde. Velg eller lag en hylle i registreringen. Dato kan stå tom, skrives som `15.06.2027` eller velges med **Kalender**.
 
-Lageroversikten viser antall per produkt. Åpne et produkt for å fylle på, flytte eller ta ut varer. Uttak bruker tidligste dato først, og du kan angre siste uttak fra Hjem. Varsler om dato aktiveres i Innstillinger. iOS planlegger varsler lokalt, og appen oppdaterer planen når den åpnes eller lageret endres. Android- og iPhone-versjonene kan utveksle filer. De synkroniserer ikke lageret automatisk.
+Lageroversikten viser antall per produkt. Åpne et produkt for å fylle på, flytte eller ta ut varer. Du kan også skanne varen fra **Ta ut varer** på Hjem. Uttak bruker tidligste dato først, og du kan angre siste uttak fra Hjem. Varsler om dato aktiveres i Innstillinger. iOS planlegger varsler lokalt, og appen oppdaterer planen når den åpnes eller lageret endres. Android- og iPhone-versjonene utveksler lagerdata via sikkerhetskopier og CSV-filer.
 
 [Apple – kjør appen på en fysisk enhet](https://developer.apple.com/documentation/xcode/running-your-app-on-simulated-or-physical-devices)
 

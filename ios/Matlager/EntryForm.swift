@@ -6,7 +6,7 @@ import Vision
 import VisionKit
 
 enum StartEntry: String, Identifiable {
-    case scan, manual
+    case scan, manual, withdraw
     var id: Self { self }
 }
 
@@ -22,14 +22,18 @@ struct EntrySheet: View {
     @Environment(\.dismiss) private var dismiss
     var start: StartEntry
     @State private var draft: EntryDraft?
+    @State private var withdrawalProduct: Product?
     @State private var manualCode = ""
     @State private var error: String?
     @State private var cameraMessage: String?
     @State private var cameraReady = false
+    @State private var canRetryScan = false
 
     var body: some View {
         NavigationStack {
-            if let draft {
+            if let withdrawalProduct {
+                WithdrawalForm(productID: withdrawalProduct.id)
+            } else if let draft {
                 EntryForm(draft: draft)
             } else if start == .manual {
                 EntryForm(draft: EntryDraft(product: Product(name: "")))
@@ -44,8 +48,21 @@ struct EntrySheet: View {
                         .frame(minHeight: 150)
                         .accessibilityLabel("Strekkodeskanner")
                     } else if let cameraMessage {
-                        ContentUnavailableView("Kameraet er utilgjengelig", systemImage: "camera",
-                                               description: Text(cameraMessage))
+                        if canRetryScan {
+                            ContentUnavailableView {
+                                Label("Fant ingen varer på lager", systemImage: "shippingbox")
+                            } description: {
+                                Text(cameraMessage)
+                            } actions: {
+                                Button("Skann på nytt") {
+                                    canRetryScan = false
+                                    cameraReady = true
+                                }
+                            }
+                        } else {
+                            ContentUnavailableView("Kameraet er utilgjengelig", systemImage: "camera",
+                                                   description: Text(cameraMessage))
+                        }
                     } else {
                         ProgressView("Åpner kameraet").frame(maxHeight: .infinity)
                     }
@@ -60,15 +77,17 @@ struct EntrySheet: View {
                         .disabled(manualCode.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                 }
                 .padding()
-                .navigationTitle("Legg til vare")
+                .navigationTitle(start == .withdraw ? "Ta ut varer" : "Legg til vare")
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar {
                     ToolbarItem(placement: .cancellationAction) { Button("Avbryt") { dismiss() } }
-                    ToolbarItem(placement: .primaryAction) {
-                        Button("Legg til uten strekkode") {
-                            draft = EntryDraft(product: Product(name: ""))
+                    if start != .withdraw {
+                        ToolbarItem(placement: .primaryAction) {
+                            Button("Legg til uten strekkode") {
+                                draft = EntryDraft(product: Product(name: ""))
+                            }
+                            .font(.subheadline)
                         }
-                        .font(.subheadline)
                     }
                 }
                 .task {
@@ -89,9 +108,22 @@ struct EntrySheet: View {
     private func openForm(code: String) {
         do {
             let normalized = try normalizedBarcode(code)
-            let product = store.inventory.products.first { $0.barcode == normalized }
-                ?? Product(barcode: normalized, name: "")
-            draft = EntryDraft(product: product)
+            let existing = store.inventory.products.first { $0.barcode == normalized }
+            if start == .withdraw {
+                guard let existing, store.inventory.total(existing.id) > 0 else {
+                    if cameraReady {
+                        canRetryScan = true
+                        cameraReady = false
+                        cameraMessage = "Ingen varer med denne strekkoden er på lager."
+                    } else {
+                        error = "Ingen varer med denne strekkoden er på lager."
+                    }
+                    return
+                }
+                withdrawalProduct = existing
+            } else {
+                draft = EntryDraft(product: existing ?? Product(barcode: normalized, name: ""))
+            }
         } catch {
             self.error = error.localizedDescription
         }
@@ -201,7 +233,12 @@ struct EntryForm: View {
                         Label("Velg bilde", systemImage: "photo")
                     }
                     if UIImagePickerController.isSourceTypeAvailable(.camera) {
-                        Button("Ta bilde", systemImage: "camera") { showCamera = true }
+                        Button("Ta bilde", systemImage: "camera") {
+                            Task {
+                                if await AVCaptureDevice.requestAccess(for: .video) { showCamera = true }
+                                else { error = "Gi Matlager kameratilgang i iPhone-innstillingene." }
+                            }
+                        }
                     }
                     if photo != nil || product.imageFile != nil {
                         Button("Fjern bilde", role: .destructive) {

@@ -165,6 +165,27 @@ final class StockStore: ObservableObject {
         }
     }
 
+    func saveArea(name: String, id: String? = nil) throws {
+        let name = try cleanName(name)
+        try change { data in
+            if let id {
+                guard let index = data.areas.firstIndex(where: { $0.id == id }) else {
+                    throw InventoryError("Området finnes ikke lenger.")
+                }
+                data.areas[index].name = name
+            } else { data.areas.append(Area(name: name)) }
+        }
+    }
+
+    func deleteArea(_ area: Area) throws {
+        try change { data in
+            guard !data.locations.contains(where: { $0.areaId == area.id }) else {
+                throw InventoryError("Flytt eller slett hyllene før du sletter området.")
+            }
+            data.areas.removeAll { $0.id == area.id }
+        }
+    }
+
     func restore(_ prepared: PreparedBackup) throws {
         try FileManager.default.createDirectory(at: images, withIntermediateDirectories: true)
         var written: [URL] = []

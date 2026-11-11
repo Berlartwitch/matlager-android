@@ -59,6 +59,9 @@ struct HomeScreen: View {
                 Button { entry = .manual } label: {
                     Label("Legg til uten strekkode", systemImage: "plus")
                 }
+                Button { entry = .withdraw } label: {
+                    Label("Ta ut varer", systemImage: "minus.circle")
+                }
                 if store.inventory.undo != nil {
                     Button("Angre siste uttak", systemImage: "arrow.uturn.backward") {
                         do { try store.undoWithdrawal() }

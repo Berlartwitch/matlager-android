@@ -63,7 +63,7 @@ enum StockCSV {
                 let notes = unescape(row[8])
                 guard notes.utf16.count <= 4000 else { throw InventoryError("Kommentaren er for lang.") }
                 let id = row[0].isEmpty
-                    ? batchID([code ?? productID ?? "", date.map(String.init) ?? "null", kind.rawValue,
+                    ? batchID([code ?? productID ?? "", date.map { String($0) } ?? "null", kind.rawValue,
                                areaName, shelfName, String(quantity), notes, String(created)])
                     : row[0]
                 guard validID(id), row[0].isEmpty || idsInFile.insert(id).inserted else {
