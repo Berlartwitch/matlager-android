@@ -22,7 +22,8 @@ jobs:
           log-accepted-android-sdk-licenses: false
       - uses: gradle/actions/setup-gradle@v4
       - name: Behold signeringsnokkel for testappen
-        uses: actions/cache@v4
+        id: debug-signing
+        uses: actions/cache/restore@v4
         with:
           path: ~/.android/debug.keystore
           key: matlager-debug-keystore-v1
@@ -32,6 +33,12 @@ jobs:
         run: bash ./gradlew --no-daemon testDebugUnitTest lintDebug assembleDebug
       - name: Kontroller APK-signaturen
         run: $ANDROID_HOME/build-tools/35.0.0/apksigner verify --verbose app/build/outputs/apk/debug/app-debug.apk
+      - name: Lagre signeringsnokkel for neste oppdatering
+        if: steps.debug-signing.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: ~/.android/debug.keystore
+          key: matlager-debug-keystore-v1
       - uses: actions/upload-artifact@v4
         with:
           name: Matlager-debug-apk
@@ -52,11 +59,15 @@ jobs:
           disable-animations: true
           script: |
             bash ./gradlew --no-daemon connectedDebugAndroidTest
-            adb shell am start -n no.berlar.matlager/.MainActivity
-            adb shell sleep 3
+            adb install -r app/build/outputs/apk/debug/app-debug.apk
+            adb shell am start -W -n no.berlar.matlager/.MainActivity
+            adb shell sleep 5
             mkdir -p app/build/screenshots
             adb shell screencap -p /sdcard/matlager-home.png
             adb pull /sdcard/matlager-home.png app/build/screenshots/matlager-home.png
+            adb shell uiautomator dump /sdcard/matlager-home.xml
+            adb pull /sdcard/matlager-home.xml app/build/screenshots/matlager-home.xml
+            grep -q 'Matlager' app/build/screenshots/matlager-home.xml
       - uses: actions/upload-artifact@v4
         if: always()
         with:
