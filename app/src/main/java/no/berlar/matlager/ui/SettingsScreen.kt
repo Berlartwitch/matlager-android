@@ -77,6 +77,6 @@ import java.time.LocalDate
         item { OutlinedButton({ csvExport.launch("Matlager-${LocalDate.now()}.csv") }, Modifier.fillMaxWidth().heightIn(min = 56.dp)) { Text("Eksporter CSV") } }
         item { OutlinedButton({ csvImport.launch(arrayOf("text/*", "application/vnd.ms-excel", "application/octet-stream")) }, Modifier.fillMaxWidth().heightIn(min = 56.dp)) { Text("Importer CSV") } }
         item { Text("Import bruker Matlagers kolonner. Eksisterende varegruppe-ID-er hoppes over. Bruk redigering i appen for å endre eksisterende antall.", style = MaterialTheme.typography.bodySmall) }
-        item { Text("Matlager 1.0 · Lokalt på telefonen", style = MaterialTheme.typography.labelLarge) }
+        item { Text("Matlager 1.1 · Lokalt på telefonen", style = MaterialTheme.typography.labelLarge) }
     }
 }

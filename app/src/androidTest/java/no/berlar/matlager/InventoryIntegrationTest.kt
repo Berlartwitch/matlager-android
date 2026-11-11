@@ -12,6 +12,8 @@ import org.junit.Assert.*
 import org.junit.runner.RunWith
 import java.io.File
 import java.time.LocalDate
+import java.util.zip.ZipEntry
+import java.util.zip.ZipOutputStream
 
 @RunWith(AndroidJUnit4::class)
 class InventoryIntegrationTest {
@@ -109,6 +111,39 @@ class InventoryIntegrationTest {
             val newPicture = requireNotNull(photos.file(restored.products.single().imageFile))
             assertArrayEquals(imageBytes, newPicture.readBytes()); newPicture.delete()
         } finally { file.delete(); picture.delete() }
+    }
+    @Test fun versionOneBackupRestoresOnFreshInstall() = runBlocking<Unit> {
+        val legacy = """{
+            "format":"matlager","version":1,
+            "areas":[{"id":"old-area","name":"Matbod"}],
+            "locations":[{"id":"old-shelf","areaId":"old-area","name":"Hylle 1"}],
+            "products":[{"id":"old-product","barcode":"0701234567890","name":"Makrell",
+                "imageFile":"old-photo.jpg","defaultDateKind":"BEST_BEFORE","preferredLocationId":"old-shelf"}],
+            "batches":[{"id":"old-batch","productId":"old-product","quantity":3,"dateKind":"BEST_BEFORE",
+                "dateEpochDay":20984,"locationId":"old-shelf","notes":"Fra første app","createdAt":123}],
+            "undo":null,"seenBatchIds":["old-batch","used-batch"],
+            "settings":{"theme":"DARK","reminders":true,"warningDays":30}
+        }"""
+        val imageBytes = byteArrayOf(0xFF.toByte(), 0xD8.toByte(), 1, 2, 0xFF.toByte(), 0xD9.toByte())
+        val file = File(context.cacheDir, "legacy-backup-${newId()}.zip")
+        val photos = PhotoStore(context)
+        var restoredPicture: File? = null
+        try {
+            ZipOutputStream(file.outputStream()).use { zip ->
+                zip.putNextEntry(ZipEntry("inventory.json")); zip.write(legacy.toByteArray()); zip.closeEntry()
+                zip.putNextEntry(ZipEntry("images/old-photo.jpg")); zip.write(imageBytes); zip.closeEntry()
+            }
+            val service = BackupService(context, repo, photos)
+            service.restore(service.prepareRestore(Uri.fromFile(file)))
+            val restored = repo.dao.snapshot()
+            assertEquals(3L, restored.total("old-product"))
+            assertEquals(20984L, restored.batches.single().dateEpochDay)
+            assertEquals("Matbod / Hylle 1", restored.locationName("old-shelf"))
+            assertEquals(AppSettings(theme = "DARK", reminders = true, warningDays = 30), restored.settings)
+            assertTrue("used-batch" in restored.seenBatchIds)
+            restoredPicture = requireNotNull(photos.file(restored.products.single().imageFile))
+            assertArrayEquals(imageBytes, restoredPicture.readBytes())
+        } finally { file.delete(); restoredPicture?.delete() }
     }
     @Test fun corruptBackupDoesNotChangeLiveDatabase() = runBlocking<Unit> {
         add(); val before = repo.dao.snapshot()
