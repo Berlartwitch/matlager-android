@@ -47,7 +47,7 @@ import kotlinx.coroutines.delay
                 if (page != Page.Home) IconButton({ model.back() }) { Icon(Icons.AutoMirrored.Outlined.ArrowBack, "Tilbake") }
             }, actions = {
                 if (page is Page.Scan && !page.takeOut) TextButton(model::addWithoutBarcode) {
-                    Text("Legg til uten strekkode", Modifier.widthIn(max = 130.dp), textAlign = TextAlign.End, maxLines = 2)
+                    Text("Legg til uten strekkode", Modifier.widthIn(max = 100.dp), textAlign = TextAlign.End, maxLines = 2)
                 } else if (page != Page.Settings) IconButton({ model.navigate(Page.Settings) }) { Icon(Icons.Outlined.Settings, "Innstillinger") }
             })
         }, snackbarHost = { SnackbarHost(snackbar) }, bottomBar = {

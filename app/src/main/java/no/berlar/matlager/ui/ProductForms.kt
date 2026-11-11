@@ -72,7 +72,7 @@ import no.berlar.matlager.data.*
         OutlinedTextField(count, { if (it.length <= 7 && it.all(Char::isDigit)) count = it }, Modifier.fillMaxWidth(),
             label = { Text("Antall") }, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
         SelectField("Datotype", kind, DateKind.entries.map { it.name to it.label }) { kind = it }
-        DateInput(dateText) { dateText = it }
+        DateInput(dateText) { dateText = it; error = null }
         SelectField("Lagerplass", location, data.locations.map { it.id to data.locationName(it.id) }) { location = it }
         TextButton({ newPlace = true }) { Icon(Icons.Outlined.Add, null); Text("Opprett ny hylle") }
         OutlinedTextField(notes, { if (it.length <= 4000) notes = it }, Modifier.fillMaxWidth(), label = { Text("Kommentar (valgfritt)") }, minLines = 2)

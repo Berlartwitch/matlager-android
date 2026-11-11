@@ -93,6 +93,7 @@ class RegistrationUiTest {
         screen.waitForIdle()
         assertTrue(runBlocking { repo.dao.products().isEmpty() })
         screen.onNodeWithText("Dato (valgfritt)").performScrollTo().performTextReplacement("15.06.2027")
+        screen.onNodeWithText("Skriv dato som", substring = true).assertDoesNotExist()
         Espresso.closeSoftKeyboard()
         screen.onNodeWithText("Kalender").performScrollTo().performClick()
         Espresso.onView(ViewMatchers.withId(android.R.id.button1)).perform(ViewActions.click())
