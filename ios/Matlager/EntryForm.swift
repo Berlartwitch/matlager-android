@@ -256,17 +256,8 @@ struct EntryForm: View {
                         ForEach(DateKind.allCases) { Text($0.label).tag($0) }
                     }
                     HStack {
-                        TextField("Dato (valgfritt)", text: Binding(
-                            get: { dateText },
-                            set: { input in
-                                let formatted = StockDate.keyboardText(input)
-                                guard formatted.count <= 20 else { return }
-                                dateText = formatted
-                                error = nil
-                            }
-                        ), prompt: Text("DD.MM.ÅÅ"))
-                            .accessibilityIdentifier("stock-date")
-                            .keyboardType(.numberPad)
+                        StockDateField(text: $dateText)
+                            .onChange(of: dateText) { _, _ in error = nil }
                         if !dateText.isEmpty {
                             Button {
                                 dateText = ""
@@ -428,3 +419,69 @@ private struct ProductCamera: UIViewControllerRepresentable {
     }
 }
 
+
+
+private struct StockDateField: UIViewRepresentable {
+    @Binding var text: String
+
+    func makeCoordinator() -> Coordinator { Coordinator(text: $text) }
+
+    func makeUIView(context: Context) -> UITextField {
+        let field = UITextField()
+        field.placeholder = "DD.MM.ÅÅ"
+        field.accessibilityLabel = "Dato (valgfritt)"
+        field.accessibilityIdentifier = "stock-date"
+        field.keyboardType = .numberPad
+        field.font = .preferredFont(forTextStyle: .body)
+        field.adjustsFontForContentSizeCategory = true
+        field.setContentHuggingPriority(.defaultLow, for: .horizontal)
+        field.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+        field.delegate = context.coordinator
+        field.text = text
+        return field
+    }
+
+    func updateUIView(_ field: UITextField, context: Context) {
+        context.coordinator.text = $text
+        if field.text != text { field.text = text }
+    }
+
+    final class Coordinator: NSObject, UITextFieldDelegate {
+        var text: Binding<String>
+        init(text: Binding<String>) { self.text = text }
+
+        func textField(_ field: UITextField, shouldChangeCharactersIn range: NSRange, replacementString replacement: String) -> Bool {
+            let value = (field.text ?? "") as NSString
+            guard NSMaxRange(range) <= value.length else { return false }
+            var editRange = range
+            if replacement.isEmpty, range.location > 0, value.substring(with: range) == "." {
+                editRange = NSRange(location: range.location - 1, length: range.length + 1)
+            }
+            let input = value.replacingCharacters(in: editRange, with: replacement)
+            let formatted = StockDate.keyboardText(input)
+            let digits = formatted.filter { $0.isASCII && $0.isNumber }
+            guard formatted.count <= 20, digits.count <= 8 else { return false }
+
+            let cursor = editRange.location + replacement.utf16.count
+            let digitsBeforeCursor = (input as NSString).substring(to: cursor).filter { $0.isASCII && $0.isNumber }.count
+            field.text = formatted
+            text.wrappedValue = formatted
+            if cursor < input.utf16.count {
+                var remaining = digitsBeforeCursor
+                var offset = 0
+                for character in formatted {
+                    if remaining == 0 && character != "." { break }
+                    if character.isASCII && character.isNumber { remaining -= 1 }
+                    offset += String(character).utf16.count
+                }
+                if let position = field.position(from: field.beginningOfDocument, offset: offset) {
+                    field.selectedTextRange = field.textRange(from: position, to: position)
+                }
+            } else {
+                let end = field.endOfDocument
+                field.selectedTextRange = field.textRange(from: end, to: end)
+            }
+            return false
+        }
+    }
+}
