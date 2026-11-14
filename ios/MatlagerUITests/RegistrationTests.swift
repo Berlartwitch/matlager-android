@@ -36,7 +36,10 @@ final class RegistrationTests: XCTestCase {
         let save = app.navigationBars.buttons["Lagre"]
         XCTAssertTrue(save.waitForExistence(timeout: 10))
         save.tap()
-        app.tabBars.buttons["Lager"].tap()
+        let stock = app.tabBars.buttons["Lager"]
+        let visible = XCTNSPredicateExpectation(predicate: NSPredicate(format: "hittable == true"), object: stock)
+        XCTAssertEqual(XCTWaiter.wait(for: [visible], timeout: 10), .completed)
+        stock.tap()
         let product = app.staticTexts["Hodelykt"]
         XCTAssertTrue(product.waitForExistence(timeout: 10))
         product.tap()

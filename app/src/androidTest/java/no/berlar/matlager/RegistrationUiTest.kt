@@ -3,6 +3,8 @@ package no.berlar.matlager
 import android.Manifest
 import android.os.ParcelFileDescriptor
 import androidx.compose.ui.test.*
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.test.espresso.Espresso
 import androidx.test.espresso.action.ViewActions
@@ -36,13 +38,18 @@ class RegistrationUiTest {
             repo.dao.setSettings(AppSettings())
         }
     }
+    private fun hideKeyboard() = screen.runOnIdle {
+        val window = screen.activity.window
+        WindowCompat.getInsetsController(window, window.decorView).hide(WindowInsetsCompat.Type.ime())
+    }
+
     private fun chooseShelf() {
-        Espresso.closeSoftKeyboard()
+        hideKeyboard()
         screen.onNodeWithText("Velg …").performScrollTo().performClick()
         screen.onNodeWithText("Testområde / Hylle 1").performClick()
     }
     private fun save() {
-        Espresso.closeSoftKeyboard()
+        hideKeyboard()
         screen.onNodeWithText("Lagre på lager").performScrollTo().assertIsEnabled().performClick()
     }
     private fun waitForDetails() {
@@ -94,7 +101,7 @@ class RegistrationUiTest {
         assertTrue(runBlocking { repo.dao.products().isEmpty() })
         screen.onNodeWithText("Dato (valgfritt)").performScrollTo().performTextReplacement("121229")
         screen.onNodeWithText("Skriv dato som", substring = true).assertDoesNotExist()
-        Espresso.closeSoftKeyboard()
+        hideKeyboard()
         screen.onNodeWithText("Kalender").performScrollTo().performClick()
         Espresso.onView(ViewMatchers.withId(android.R.id.button1)).perform(ViewActions.click())
         screen.onNodeWithText("Dato (valgfritt)").assertTextContains("12.12.29")

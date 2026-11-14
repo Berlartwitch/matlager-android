@@ -458,7 +458,10 @@ private struct StockDateField: UIViewRepresentable {
                 editRange = NSRange(location: range.location - 1, length: range.length + 1)
             }
             let input = value.replacingCharacters(in: editRange, with: replacement)
-            let formatted = StockDate.keyboardText(input)
+            let compactEdit = replacement.utf8.count <= 1
+                && input.utf8.allSatisfy { (48...57).contains($0) || $0 == 46 }
+            let formattingInput = compactEdit ? input.replacingOccurrences(of: ".", with: "") : input
+            let formatted = StockDate.keyboardText(formattingInput)
             let digits = formatted.filter { $0.isASCII && $0.isNumber }
             guard formatted.count <= 20, digits.count <= 8 else { return false }
 
