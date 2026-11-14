@@ -16,7 +16,11 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.OffsetMapping
+import androidx.compose.ui.text.input.TransformedText
+import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
@@ -73,22 +77,44 @@ fun formattedDate(day: Long?) = if (day == null) "Uten dato" else DateEntry.form
     }
 }
 
+private val DateSeparators = VisualTransformation { text ->
+    val digits = text.text
+    if (!digits.all { it in '0'..'9' }) {
+        TransformedText(text, OffsetMapping.Identity)
+    } else {
+        val displayed = DateEntry.withSeparators(digits)
+        TransformedText(AnnotatedString(displayed), object : OffsetMapping {
+            override fun originalToTransformed(offset: Int): Int =
+                offset + (if (digits.length > 2 && offset >= 2) 1 else 0) +
+                    (if (digits.length > 4 && offset >= 4) 1 else 0)
+
+            override fun transformedToOriginal(offset: Int): Int =
+                displayed.take(offset).count { it != '.' }
+        })
+    }
+}
+
 @Composable fun DateInput(value: String, onChange: (String) -> Unit) {
     val context = LocalContext.current
     var focused by remember { mutableStateOf(false) }
     val parsed = remember(value) { runCatching { DateEntry.parse(value) } }
-    val showError = parsed.isFailure && (!focused || value.length >= 10)
+    val showError = parsed.isFailure && (!focused || value.count { it in '0'..'9' } >= 6)
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        OutlinedTextField(value, { if (it.length <= 20) onChange(it) },
+        OutlinedTextField(value, { input ->
+            val updated = DateEntry.keyboardValue(input)
+            val limit = if (updated.all { it in '0'..'9' }) 8 else 20
+            if (updated.length <= limit) onChange(updated)
+        },
             Modifier.fillMaxWidth().onFocusChanged { focused = it.isFocused },
-            label = { Text("Dato (valgfritt)") }, placeholder = { Text("DD.MM.ÅÅÅÅ") },
-            singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+            label = { Text("Dato (valgfritt)") }, placeholder = { Text("DD.MM.ÅÅ") },
+            singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+            visualTransformation = DateSeparators,
             isError = showError,
             supportingText = { Text(if (showError) parsed.exceptionOrNull()?.message.orEmpty() else "La feltet stå tomt for å legge til uten dato.") },
             trailingIcon = { if (value.isNotEmpty()) IconButton({ onChange("") }) { Icon(Icons.Outlined.Close, "Fjern dato") } })
         OutlinedButton(onClick = {
         val initial = parsed.getOrNull()?.let(LocalDate::ofEpochDay) ?: LocalDate.now()
-        DatePickerDialog(context, { _, year, month, day -> onChange(DateEntry.format(LocalDate.of(year, month + 1, day).toEpochDay())) },
+        DatePickerDialog(context, { _, year, month, day -> onChange(DateEntry.keyboardValue(LocalDate.of(year, month + 1, day).toEpochDay())) },
             initial.year, initial.monthValue - 1, initial.dayOfMonth).apply {
                 datePicker.minDate = LocalDate.of(1900, 1, 1).atStartOfDay(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli()
                 datePicker.maxDate = LocalDate.of(2200, 12, 31).atStartOfDay(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli()

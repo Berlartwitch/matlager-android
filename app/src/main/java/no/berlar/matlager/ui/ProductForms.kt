@@ -114,7 +114,7 @@ import no.berlar.matlager.data.*
 @Composable fun EditBatchDialog(model: MatlagerViewModel, data: Inventory, batch: Batch, dismiss: () -> Unit) {
     var count by rememberSaveable { mutableStateOf(batch.quantity.toString()) }
     var kind by rememberSaveable { mutableStateOf(batch.dateKind) }
-    var dateText by rememberSaveable { mutableStateOf(DateEntry.format(batch.dateEpochDay)) }
+    var dateText by rememberSaveable { mutableStateOf(DateEntry.keyboardValue(batch.dateEpochDay)) }
     var location by rememberSaveable { mutableStateOf(batch.locationId) }
     var notes by rememberSaveable { mutableStateOf(batch.notes) }
     AlertDialog(onDismissRequest = dismiss, title = { Text("Endre eller flytt varer") }, text = {

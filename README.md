@@ -1,8 +1,18 @@
-# Matlager – Android
+# Matlager for Android og iPhone
+
+Android-prosjektet ligger i roten. iPhone- og iPad-versjonen ligger i [ios](ios/README.md) og åpnes med Xcode.
+
+| Versjon | Kilde | Innhold |
+| --- | --- | --- |
+| 1.2.0 | [Hovedgren](https://github.com/Berlartwitch/matlager-android/tree/main) | Automatisk datoformatering på Android og iOS. Tast `121229` for `12.12.29`. |
+| 1.1.0 | [Android](https://github.com/Berlartwitch/matlager-android/tree/v1.1.0) · [iOS](https://github.com/Berlartwitch/matlager-android/tree/ios/ios) | Valgfri dato, kalender og registrering uten strekkode. |
+| 1.0.0 | [Android](https://github.com/Berlartwitch/matlager-android/tree/v1.0.0) | Første Android-versjon. |
+
+## Android
 
 En norsk app for matlager: legg til med eller uten strekkode, skriv dato eller velg fra kalender, og legg varen på en navngitt hylle. Dato er valgfritt. Data ligger lokalt på telefonen. Ingen konto eller abonnement.
 
-**Leveransestatus:** APK-en er bygget, og signaturen er verifisert. Alle 35 enhetstester og 20 Android-tester bestod. Testene dekker også de nye skjermflytene, databaseoppgradering og gjenoppretting av gamle sikkerhetskopier. Android lint fullførte uten feil. Kamera og varsler må fortsatt prøves på en fysisk telefon. Se [TESTSTATUS.md](TESTSTATUS.md).
+Byggstatus for 1.2 vises i [GitHub Actions](https://github.com/Berlartwitch/matlager-android/actions). Testresultatene for 1.1 er bevart på [versjonsgrenen](https://github.com/Berlartwitch/matlager-android/blob/v1.1.0/TESTSTATUS.md).
 
 ## Installer appen
 
@@ -40,7 +50,7 @@ For å installere APK manuelt: overfør den til telefonen, åpne filen og tillat
 
 1. Åpne **Hyller** → **Ny hylle**. Lag for eksempel området Matbod og Hylle 1.
 2. Velg **Legg til vare** for å åpne kameraet. **Legg til uten strekkode** finnes både på hjemskjermen og øverst til høyre ved kameraet. Du kan fortsatt skrive en kjent strekkode manuelt.
-3. Første gang: legg inn navn, eventuelt bilde, antall og hylle. Dato kan stå tomt. Skriv dato som `15.06.2027` (også `15062027` støttes), eller trykk **Kalender**. Kryssknappen i datofeltet fjerner datoen.
+3. Første gang: legg inn navn, eventuelt bilde, antall og hylle. Dato kan stå tomt. Tast seks sifre, for eksempel `121229`. Feltet viser `12.12.29`, og appen lagrer 12. desember 2029. Tosifrede år gjelder 2000–2099. Du kan fortsatt lime inn firesifrede datoer eller trykke **Kalender**. Kryssknappen i datofeltet fjerner datoen.
 4. Neste gang huskes navn, bilde, datotype og sist brukte hylle. **Datoen er alltid tom ved en ny registrering.**
 5. Åpne produktet for å se varegruppene. **Legg til** registrerer flere av samme produkt, også produkter uten strekkode. **Ta ut** foreslår eldste kjente dato først og bruker varer uten dato etterpå. Du kan også velge en bestemt varegruppe.
 6. **Angre siste uttak** legger tilbake akkurat de enhetene som ble trukket fra. Det siste uttaket kan også angres etter at appen er lukket og åpnet.
@@ -92,7 +102,7 @@ Teknologi: Kotlin 2.1.20, AGP 8.9.2, Gradle 8.11.1, Compose BOM 2025.04.01, Room
 
 Room-skjemaene for databaseversjon 1 og 2 er inkludert i `app/schemas`. Migreringen fra 1 til 2 beholder eksisterende data og tillater manglende kode/dato. Øk databaseversjonen og lag migreringer før senere databaseendringer; ikke bruk destruktiv migrering. UUID-er for produkter, hyller og varegrupper gir et utgangspunkt for senere synkronisering. Nettverk, kontoer, konfliktløsing og synkronisering er ikke implementert i denne versjonen.
 
-Koden ligger i det private prosjektet [Berlartwitch/matlager-android](https://github.com/Berlartwitch/matlager-android). GitHub Actions bygger og tester ved nye kodeendringer. Appen er ikke publisert på Google Play. Byggingen gjenbruker nøkkelen fra den private `Matlager-signering`-artefakten og lagrer den på nytt i hvert bygg. Artefakter utløper etter 90 dager, så behold også den separate sikkerhetskopien av nøkkelen. Ved manuell bygging legges `debug.keystore` i `.ci-signing/` i prosjektroten; nøkkelen skal ikke sjekkes inn i Git.
+Koden ligger i det private prosjektet [Berlartwitch/matlager-android](https://github.com/Berlartwitch/matlager-android). GitHub Actions bygger og tester begge plattformene ved relevante kodeendringer. Appen er ikke publisert på Google Play. Byggingen gjenbruker nøkkelen fra den private `Matlager-signering`-artefakten og lagrer den på nytt i hvert bygg. Artefakter utløper etter 90 dager, så behold også den separate sikkerhetskopien av nøkkelen. Ved manuell bygging legges `debug.keystore` i `.ci-signing/` i prosjektroten; nøkkelen skal ikke sjekkes inn i Git.
 
 ## Tester
 
