@@ -5,7 +5,7 @@ Android-prosjektet ligger i roten. iPhone- og iPad-versjonen ligger i [ios](ios/
 | Versjon | Kilde | Innhold |
 | --- | --- | --- |
 | 1.2.0 | [Hovedgren](https://github.com/Berlartwitch/matlager-android/tree/main) | Automatisk datoformatering på Android og iOS. Tast `121229` for `12.12.29`. |
-| 1.1.0 | [Android](https://github.com/Berlartwitch/matlager-android/tree/v1.1.0) · [iOS](https://github.com/Berlartwitch/matlager-android/tree/ios/ios) | Valgfri dato, kalender og registrering uten strekkode. |
+| 1.1.0 | [Android](https://github.com/Berlartwitch/matlager-android/tree/v1.1.0) · [iOS](https://github.com/Berlartwitch/matlager-android/tree/v1.1.0-ios/ios) | Valgfri dato, kalender og registrering uten strekkode. |
 | 1.0.0 | [Android](https://github.com/Berlartwitch/matlager-android/tree/v1.0.0) | Første Android-versjon. |
 
 ## Android
