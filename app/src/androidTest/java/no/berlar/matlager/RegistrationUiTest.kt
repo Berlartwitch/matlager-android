@@ -105,7 +105,9 @@ class RegistrationUiTest {
         screen.onNodeWithText("Endre / flytt").performScrollTo().performClick()
         screen.onNodeWithContentDescription("Fjern dato").performScrollTo().performClick()
         screen.onNodeWithText("Lagre", substring = false).performClick()
-        screen.waitUntil(10_000) { runBlocking { repo.dao.batches().single().dateEpochDay == null } }
-        screen.onNodeWithText("Uten dato").assertExists()
+        screen.waitUntil(10_000) {
+            runBlocking { repo.dao.batches().single().dateEpochDay == null } &&
+                screen.onAllNodesWithText("Uten dato").fetchSemanticsNodes().isNotEmpty()
+        }
     }
 }
