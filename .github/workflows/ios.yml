@@ -44,7 +44,8 @@ jobs:
         env:
           DEVICE: ${{ steps.simulator.outputs.id }}
         run: |
-          xcrun simctl status_bar "$DEVICE" override --time '9:41' --dataNetwork wifi --wifiMode active --wifiBars 3 --cellularMode active --cellularBars 4 --batteryState unplugged --batteryLevel 100
+
+          xcrun simctl install "$DEVICE" "$RUNNER_TEMP/matlager-build/Build/Products/Debug-iphonesimulator/Matlager.app"
           xcrun simctl terminate "$DEVICE" no.berlar.matlager || true
           xcrun simctl launch "$DEVICE" no.berlar.matlager
           sleep 3
