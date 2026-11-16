@@ -28,7 +28,7 @@ Den opprinnelige testnøkkelen ble ikke bevart av byggingen. Versjon 1.1 har der
 
 Versjon 1.1 bruker en fast nøkkel. Senere APK-er må bruke denne samme nøkkelen for å kunne installeres som vanlige oppdateringer.
 
-Bygg fra GitHub ligger under **Actions → Android APK og tester → siste vellykkede kjøring → Matlager-debug-apk**. Pakk ut ZIP-filen for å få `app-debug.apk`.
+Hvis GitHub Actions har oppdateringsnøkkelen satt opp, finner du oppdateringen under **Actions → Android APK og tester → Matlager-debug-apk**. Pakk ut ZIP-filen for å få `Matlager.apk`. Artefakten `Matlager-test-apk` bruker en midlertidig nøkkel og er ment for testing på en ny installasjon.
 
 ## Åpne og bygge
 
@@ -102,7 +102,7 @@ Teknologi: Kotlin 2.1.20, AGP 8.9.2, Gradle 8.11.1, Compose BOM 2025.04.01, Room
 
 Room-skjemaene for databaseversjon 1 og 2 er inkludert i `app/schemas`. Migreringen fra 1 til 2 beholder eksisterende data og tillater manglende kode/dato. Øk databaseversjonen og lag migreringer før senere databaseendringer; ikke bruk destruktiv migrering. UUID-er for produkter, hyller og varegrupper gir et utgangspunkt for senere synkronisering. Nettverk, kontoer, konfliktløsing og synkronisering er ikke implementert i denne versjonen.
 
-Koden ligger i det private prosjektet [Berlartwitch/matlager-android](https://github.com/Berlartwitch/matlager-android). GitHub Actions bygger og tester begge plattformene ved relevante kodeendringer. Appen er ikke publisert på Google Play. Byggingen gjenbruker nøkkelen fra den private `Matlager-signering`-artefakten og lagrer den på nytt i hvert bygg. Artefakter utløper etter 90 dager, så behold også den separate sikkerhetskopien av nøkkelen. Ved manuell bygging legges `debug.keystore` i `.ci-signing/` i prosjektroten; nøkkelen skal ikke sjekkes inn i Git.
+Koden ligger på [GitHub](https://github.com/Berlartwitch/matlager-android). GitHub Actions bygger og tester begge plattformene ved relevante kodeendringer. For APK-er som kan oppdatere Matlager 1.1 og nyere, kan eieren legge den eksisterende nøkkelen som Base64 i Actions-hemmeligheten `MATLAGER_KEYSTORE_BASE64`. Den brukes bare ved signering etter at testene har bestått på hovedgrenen. Behold en privat, separat sikkerhetskopi av nøkkelen. For lokal signering legges `debug.keystore` i `.ci-signing/` i prosjektroten.
 
 ## Tester
 

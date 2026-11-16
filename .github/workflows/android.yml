@@ -6,7 +6,6 @@ on:
   pull_request:
 permissions:
   contents: read
-  actions: read
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -22,34 +21,6 @@ jobs:
           packages: platform-tools
           log-accepted-android-sdk-licenses: false
       - uses: gradle/actions/setup-gradle@v4
-      - name: Finn signeringsnokkel fra forrige bygg
-        id: signing-run
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          signing_run=$(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?name=Matlager-signering&per_page=100" --jq '[.artifacts[] | select(.expired == false)][0].workflow_run.id // empty')
-          echo "run_id=$signing_run" >> "$GITHUB_OUTPUT"
-      - name: Hent eksisterende signeringsnokkel
-        if: steps.signing-run.outputs.run_id != ''
-        uses: actions/download-artifact@v4
-        with:
-          name: Matlager-signering
-          path: .ci-signing
-          github-token: ${{ github.token }}
-          run-id: ${{ steps.signing-run.outputs.run_id }}
-      - name: Klargjor signeringsnokkel
-        run: |
-          mkdir -p .ci-signing
-          if [ ! -f .ci-signing/debug.keystore ]; then
-            keytool -genkeypair -keystore .ci-signing/debug.keystore -storepass android -keypass android -alias androiddebugkey -keyalg RSA -keysize 2048 -validity 10000 -dname 'CN=Matlager Android,O=Matlager,C=NO' -noprompt
-          fi
-      - name: Behold nokkel for fremtidige oppdateringer
-        uses: actions/upload-artifact@v4
-        with:
-          name: Matlager-signering
-          path: .ci-signing/debug.keystore
-          include-hidden-files: true
-          retention-days: 90
       - name: Android SDK
         run: sdkmanager 'platforms;android-35' 'build-tools;35.0.0'
       - name: Test, lint og APK
@@ -58,7 +29,7 @@ jobs:
         run: $ANDROID_HOME/build-tools/35.0.0/apksigner verify --verbose --print-certs app/build/outputs/apk/debug/app-debug.apk
       - uses: actions/upload-artifact@v4
         with:
-          name: Matlager-debug-apk
+          name: Matlager-test-apk
           path: app/build/outputs/apk/debug/app-debug.apk
       - name: Tilgang til Android-emulator
         run: |
@@ -75,6 +46,35 @@ jobs:
           disk-size: 2G
           disable-animations: true
           script: bash .github/scripts/check-android.sh
+      - name: Signer oppdatering til eksisterende installasjoner
+        id: update-signing
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        env:
+          MATLAGER_KEYSTORE_BASE64: ${{ secrets.MATLAGER_KEYSTORE_BASE64 }}
+        run: |
+          set -euo pipefail
+          if [[ -z "$MATLAGER_KEYSTORE_BASE64" ]]; then
+            echo "::notice::Ingen signeringsnokkel satt. Bare test-APK blir tilgjengelig."
+            exit 0
+          fi
+          umask 077
+          signing_dir="$(mktemp -d "${RUNNER_TEMP}/matlager-signing.XXXXXX")"
+          trap 'rm -f -- "$signing_dir/debug.keystore"; rmdir -- "$signing_dir"' EXIT
+          printf '%s' "$MATLAGER_KEYSTORE_BASE64" | base64 -d > "$signing_dir/debug.keystore"
+          unset MATLAGER_KEYSTORE_BASE64
+          signer="$ANDROID_HOME/build-tools/35.0.0/apksigner"
+          apk="$RUNNER_TEMP/Matlager.apk"
+          "$signer" sign --ks "$signing_dir/debug.keystore" --ks-key-alias androiddebugkey \
+            --ks-pass pass:android --key-pass pass:android --out "$apk" app/build/outputs/apk/debug/app-debug.apk
+          certificate="$("$signer" verify --print-certs "$apk")"
+          grep -Fq 'Signer #1 certificate SHA-256 digest: d98f845c78ede33df43eb50bf1a5bc9df43912d5fa0bec441a722733bc7237eb' <<< "$certificate"
+          echo "ready=true" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@v4
+        if: steps.update-signing.outputs.ready == 'true'
+        with:
+          name: Matlager-debug-apk
+          path: ${{ runner.temp }}/Matlager.apk
+          if-no-files-found: error
       - uses: actions/upload-artifact@v4
         if: always()
         with:
