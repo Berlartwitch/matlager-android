@@ -1,0 +1,26 @@
+name: Test deling mellom to nettlesere
+on:
+  workflow_dispatch:
+  push:
+    branches: [beta/1.4]
+    paths:
+      - 'app/src/main/assets/peer/**'
+      - '.github/scripts/check-peer.mjs'
+      - '.github/workflows/peer-test.yml'
+permissions:
+  contents: read
+jobs:
+  peer:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Installer testklienter
+        run: npm install --no-save --ignore-scripts playwright-core@1.55.0 peer@1.0.2
+      - name: Overfør lagerdata og kvittering med WebRTC
+        run: timeout 90 node .github/scripts/check-peer.mjs
+      - name: Test kontakt via offentlig PeerServer
+        run: timeout 100 node .github/scripts/check-peer.mjs --live
