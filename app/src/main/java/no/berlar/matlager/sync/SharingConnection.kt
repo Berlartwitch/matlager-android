@@ -28,7 +28,7 @@ import java.util.concurrent.atomic.AtomicInteger
     if (!life.isAtLeast(Lifecycle.State.STARTED)) return
     val context = LocalContext.current
     key(s.code,s.device) {
-        val link = remember { PeerLink(context,s,model) }
+        val link = remember { PeerLink(context,s,model.sharing,model.inventory) }
         AndroidView(factory = { link.web }, modifier = Modifier.size(1.dp))
         DisposableEffect(link) { onDispose { link.close() } }
         LaunchedEffect(link) { link.run() }
@@ -36,10 +36,10 @@ import java.util.concurrent.atomic.AtomicInteger
 }
 
 @SuppressLint("SetJavaScriptEnabled", "AddJavascriptInterface")
-private class PeerLink(context: Context, private val session: SyncSession, private val model: MatlagerViewModel) {
+internal class PeerLink(context: Context, private val session: SyncSession, private val sharing: StockSharing,
+                        private val inventory: Flow<no.berlar.matlager.data.Inventory>) {
     private val origin = "https://appassets.androidplatform.net"
     val web = WebView(context)
-    private val sharing = model.sharing
     private val events = Channel<String>(16)
     private val signals = Channel<Boolean>(Channel.CONFLATED)
     @Volatile private var connected = false
@@ -119,7 +119,7 @@ private class PeerLink(context: Context, private val session: SyncSession, priva
     }
 
     suspend fun run(): Unit = coroutineScope {
-        launch { model.inventory.map { StockMerge.shared(it) }.distinctUntilChanged().collect { signals.trySend(false) } }
+        launch { inventory.map { StockMerge.shared(it) }.distinctUntilChanged().collect { signals.trySend(false) } }
         launch { while (isActive) { delay(20000); signals.trySend(true) } }
         while (isActive) kotlinx.coroutines.selects.select<Unit> {
             events.onReceive { exchange(it,false) }

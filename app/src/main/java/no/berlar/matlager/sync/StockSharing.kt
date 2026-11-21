@@ -144,11 +144,11 @@ class StockSharing(private val repo: InventoryRepository, private val photos: Ph
             return@write listOf(envelope("photos",s,n).put("files",files).toString())
         }
         if (type == "photos") {
-            val photos = requireNotNull(msg).getJSONObject("files")
-            require(photos.length() in 1..12)
-            photos.keys().forEach { name ->
+            val receivedPhotos = requireNotNull(msg).getJSONObject("files")
+            require(receivedPhotos.length() in 1..12)
+            receivedPhotos.keys().forEach { name ->
                 require(name.matches(Regex("[a-f0-9]{64}\\.jpg")))
-                val bytes = Base64.decode(photos.getString(name),Base64.DEFAULT)
+                val bytes = Base64.decode(receivedPhotos.getString(name),Base64.DEFAULT)
                 require(hash(bytes) + ".jpg" == name)
                 putFile(requireNotNull(photos.file(name)),bytes)
             }

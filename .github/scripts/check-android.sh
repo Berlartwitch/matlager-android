@@ -35,3 +35,8 @@ grep -q 'Matlager' app/build/screenshots/matlager-home.xml
 for name in scanner add date; do
   adb shell test -s "/sdcard/matlager-$name.png"
 done
+
+# Exercise the packaged WebView bridge and Room on two isolated Android stores.
+bash ./gradlew --no-daemon connectedDebugAndroidTest \
+  -Pandroid.testInstrumentationRunnerArguments.class=no.berlar.matlager.PeerInternetTest \
+  -Pandroid.testInstrumentationRunnerArguments.matlagerLivePeer=true
