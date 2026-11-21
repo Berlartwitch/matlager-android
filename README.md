@@ -4,6 +4,7 @@ Android-prosjektet ligger i roten. iPhone- og iPad-versjonen ligger i [ios](ios/
 
 | Versjon | Kilde | Innhold |
 | --- | --- | --- |
+| 1.3 beta | [Prøvegren](https://github.com/Berlartwitch/matlager-android/tree/beta/1.3) | Automatisk navnesøk, sist brukte lagerplass, tastatur som lukkes ved ferdig dato og justerbare varsler. |
 | 1.2.0 | [Hovedgren](https://github.com/Berlartwitch/matlager-android/tree/main) | Automatisk datoformatering på Android og iOS. Tast `121229` for `12.12.29`. |
 | 1.1.0 | [Android](https://github.com/Berlartwitch/matlager-android/tree/v1.1.0) · [iOS](https://github.com/Berlartwitch/matlager-android/tree/v1.1.0-ios/ios) | Valgfri dato, kalender og registrering uten strekkode. |
 | 1.0.0 | [Android](https://github.com/Berlartwitch/matlager-android/tree/v1.0.0) | Første Android-versjon. |
@@ -13,6 +14,12 @@ Android-prosjektet ligger i roten. iPhone- og iPad-versjonen ligger i [ios](ios/
 En norsk app for matlager: legg til med eller uten strekkode, skriv dato eller velg fra kalender, og legg varen på en navngitt hylle. Dato er valgfritt. Data ligger lokalt på telefonen. Ingen konto eller abonnement.
 
 Byggstatus for 1.2 vises i [GitHub Actions](https://github.com/Berlartwitch/matlager-android/actions). Testresultatene for 1.1 er bevart på [versjonsgrenen](https://github.com/Berlartwitch/matlager-android/blob/v1.1.0/TESTSTATUS.md).
+
+## Prøv 1.3 beta
+
+Matlager Beta installeres ved siden av Matlager og har eget lager. Bruk **Lagre sikkerhetskopi** i Matlager og **Gjenopprett sikkerhetskopi** i betaen for å teste med en kopi av lageret ditt.
+
+En ukjent produktstrekkode slås opp automatisk i [Open Food Facts](https://world.openfoodfacts.org/data) (ODbL). Bare strekkoden sendes. Du kan rette navnet eller skrive det selv med en gang. Lagrede navn gjenkjennes også uten nett. Sist brukte hylle foreslås for alle nye registreringer. En gyldig sekssifret dato lukker tastaturet. I **Innstillinger** kan du velge datotype, om passerte datoer skal tas med, antall dager før dato og hvor ofte du får en påminnelse.
 
 ## Installer appen
 
@@ -67,7 +74,7 @@ For å installere APK manuelt: overfør den til telefonen, åpne filen og tillat
 - Søk på produktnavn, strekkode og hylle. Sortering etter navn, dato, plass og antall.
 - Datovisning for passert dato, 7 dager, 30 dager, over 30 dager og uten dato. Best før og siste forbruksdag er separate verdier. Varer uten dato utløser ikke datovarsler.
 - Lys modus, mørk modus og telefonens tema.
-- Daglig bakgrunnskontroll med WorkManager og justerbar grense på 1–365 dager. Android kan forsinke varsler ved batterisparing.
+- Bakgrunnskontroll hver dag, hver tredje dag eller ukentlig med WorkManager og justerbar grense på 1–365 dager. Android kan forsinke varsler ved batterisparing.
 - Bilder fra kamera eller galleri kopieres til appens private lagring. Bildestørrelse reduseres og EXIF-rotasjon brukes.
 - CSV-eksport/import og full ZIP-sikkerhetskopi med bilder, innstillinger, beholdning, registre og siste angremulighet.
 

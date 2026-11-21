@@ -2,7 +2,7 @@ name: Matlager for iPhone
 on:
   workflow_dispatch:
   push:
-    branches: [main, ios]
+    branches: [main, ios, beta/1.3]
     paths:
       - 'ios/**'
       - '.github/workflows/ios.yml'
@@ -46,8 +46,8 @@ jobs:
         run: |
 
           xcrun simctl install "$DEVICE" "$RUNNER_TEMP/matlager-build/Build/Products/Debug-iphonesimulator/Matlager.app"
-          xcrun simctl terminate "$DEVICE" no.berlar.matlager || true
-          xcrun simctl launch "$DEVICE" no.berlar.matlager
+          xcrun simctl terminate "$DEVICE" no.berlar.matlager.beta || true
+          xcrun simctl launch "$DEVICE" no.berlar.matlager.beta
           sleep 3
           xcrun simctl io "$DEVICE" screenshot "$RUNNER_TEMP/Matlager-iPhone.png"
           ditto -c -k --sequesterRsrc --keepParent "$RUNNER_TEMP/matlager-build/Build/Products/Debug-iphonesimulator/Matlager.app" "$RUNNER_TEMP/Matlager-simulator.zip"

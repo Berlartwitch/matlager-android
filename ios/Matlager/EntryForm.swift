@@ -200,6 +200,9 @@ struct EntryForm: View {
     @State private var dateText: String
     @State private var location: String
     @State private var notes: String
+    @State private var locationInitialized = false
+    @State private var nameEdited = false
+    @State private var lookupMessage = ""
     @State private var calendarDate = Date()
     @State private var showCalendar = false
     @State private var newShelf = false
@@ -224,7 +227,13 @@ struct EntryForm: View {
         Form {
             if draft.batch == nil {
                 Section("Produkt") {
-                    TextField("Produktnavn", text: $product.name)
+                    TextField("Produktnavn", text: Binding(get: { product.name }, set: {
+                        nameEdited = true
+                        product.name = $0
+                    }))
+                    if !nameEdited && !lookupMessage.isEmpty {
+                        Text(lookupMessage).font(.footnote).foregroundStyle(.secondary)
+                    }
                     if let code = product.barcode { LabeledContent("Strekkode", value: code) }
                     ProductImage(filename: product.imageFile, preview: photo)
                         .frame(width: 96, height: 96)
@@ -332,6 +341,22 @@ struct EntryForm: View {
                 if let image { photo = jpegThumbnail(image) }
             }
             .ignoresSafeArea()
+        }
+        .onAppear {
+            if !locationInitialized, draft.batch == nil, !draft.productOnly {
+                location = store.inventory.registrationLocation(for: draft.product) ?? ""
+            }
+            locationInitialized = true
+        }
+        .task(id: product.barcode) {
+            guard draft.batch == nil, !draft.productOnly, product.name.isEmpty, !nameEdited,
+                  let code = product.barcode, RemoteProductName.supports(code),
+                  !store.inventory.products.contains(where: { $0.barcode == code }) else { return }
+            lookupMessage = "Søker etter produktnavn …"
+            let found = await RemoteProductName.lookup(code)
+            guard !Task.isCancelled, !nameEdited, product.name.isEmpty else { return }
+            if let found { product.name = found }
+            lookupMessage = found == nil ? "Fant ikke navn på nett. Skriv inn navnet selv." : "Navn fra Open Food Facts"
         }
         .task(id: pickerItem) {
             guard let pickerItem else { loadingPhoto = false; return }
@@ -484,7 +509,32 @@ private struct StockDateField: UIViewRepresentable {
                 let end = field.endOfDocument
                 field.selectedTextRange = field.textRange(from: end, to: end)
             }
+            if !replacement.isEmpty, [6, 8].contains(digits.count), (try? StockDate.parse(formatted)) != nil {
+                field.resignFirstResponder()
+            }
             return false
         }
+    }
+}
+
+enum RemoteProductName {
+    static let fields = ["product_name_nb", "product_name_no", "product_name_nn", "product_name", "product_name_en"]
+
+    static func supports(_ code: String) -> Bool {
+        [8, 12, 13, 14].contains(code.utf8.count) && code.utf8.allSatisfy { (48...57).contains($0) }
+    }
+
+    static func lookup(_ code: String) async -> String? {
+        guard supports(code), let url = URL(string: "https://world.openfoodfacts.org/api/v2/product/\(code).json?product_type=all&fields=\(fields.joined(separator: ","))") else { return nil }
+        var request = URLRequest(url: url, timeoutInterval: 5)
+        request.setValue("Matlager/1.3 (https://github.com/Berlartwitch/matlager-android)", forHTTPHeaderField: "User-Agent")
+        guard let (bytes, response) = try? await URLSession.shared.data(for: request),
+              (response as? HTTPURLResponse)?.statusCode == 200,
+              let object = try? JSONSerialization.jsonObject(with: bytes) as? [String: Any],
+              object["status"] as? Int == 1, let product = object["product"] as? [String: Any] else { return nil }
+        for key in fields {
+            if let name = product[key] as? String, let clean = try? cleanName(name) { return clean }
+        }
+        return nil
     }
 }

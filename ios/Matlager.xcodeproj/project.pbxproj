@@ -130,11 +130,11 @@
       "name" = "Debug";
       "buildSettings" = {
         "PRODUCT_NAME" = "$(TARGET_NAME)";
-        "PRODUCT_BUNDLE_IDENTIFIER" = "no.berlar.matlager";
+        "PRODUCT_BUNDLE_IDENTIFIER" = "no.berlar.matlager.beta";
         "INFOPLIST_FILE" = "Matlager/Info.plist";
         "GENERATE_INFOPLIST_FILE" = "NO";
-        "MARKETING_VERSION" = "1.2.0";
-        "CURRENT_PROJECT_VERSION" = 2;
+        "MARKETING_VERSION" = "1.3.0";
+        "CURRENT_PROJECT_VERSION" = 3;
         "CODE_SIGN_STYLE" = "Automatic";
         "ASSETCATALOG_COMPILER_APPICON_NAME" = "AppIcon";
         "LD_RUNPATH_SEARCH_PATHS" = (
@@ -148,11 +148,11 @@
       "name" = "Release";
       "buildSettings" = {
         "PRODUCT_NAME" = "$(TARGET_NAME)";
-        "PRODUCT_BUNDLE_IDENTIFIER" = "no.berlar.matlager";
+        "PRODUCT_BUNDLE_IDENTIFIER" = "no.berlar.matlager.beta";
         "INFOPLIST_FILE" = "Matlager/Info.plist";
         "GENERATE_INFOPLIST_FILE" = "NO";
-        "MARKETING_VERSION" = "1.2.0";
-        "CURRENT_PROJECT_VERSION" = 2;
+        "MARKETING_VERSION" = "1.3.0";
+        "CURRENT_PROJECT_VERSION" = 3;
         "CODE_SIGN_STYLE" = "Automatic";
         "ASSETCATALOG_COMPILER_APPICON_NAME" = "AppIcon";
         "LD_RUNPATH_SEARCH_PATHS" = (
@@ -278,7 +278,7 @@
       "name" = "Debug";
       "buildSettings" = {
         "PRODUCT_NAME" = "$(TARGET_NAME)";
-        "PRODUCT_BUNDLE_IDENTIFIER" = "no.berlar.matlager.MatlagerTests";
+        "PRODUCT_BUNDLE_IDENTIFIER" = "no.berlar.matlager.beta.MatlagerTests";
         "GENERATE_INFOPLIST_FILE" = "YES";
         "CODE_SIGN_STYLE" = "Automatic";
         "TEST_HOST" = "$(BUILT_PRODUCTS_DIR)/Matlager.app/Matlager";
@@ -290,7 +290,7 @@
       "name" = "Release";
       "buildSettings" = {
         "PRODUCT_NAME" = "$(TARGET_NAME)";
-        "PRODUCT_BUNDLE_IDENTIFIER" = "no.berlar.matlager.MatlagerTests";
+        "PRODUCT_BUNDLE_IDENTIFIER" = "no.berlar.matlager.beta.MatlagerTests";
         "GENERATE_INFOPLIST_FILE" = "YES";
         "CODE_SIGN_STYLE" = "Automatic";
         "TEST_HOST" = "$(BUILT_PRODUCTS_DIR)/Matlager.app/Matlager";
@@ -371,7 +371,7 @@
       "name" = "Debug";
       "buildSettings" = {
         "PRODUCT_NAME" = "$(TARGET_NAME)";
-        "PRODUCT_BUNDLE_IDENTIFIER" = "no.berlar.matlager.MatlagerUITests";
+        "PRODUCT_BUNDLE_IDENTIFIER" = "no.berlar.matlager.beta.MatlagerUITests";
         "GENERATE_INFOPLIST_FILE" = "YES";
         "CODE_SIGN_STYLE" = "Automatic";
         "TEST_TARGET_NAME" = "Matlager";
@@ -382,7 +382,7 @@
       "name" = "Release";
       "buildSettings" = {
         "PRODUCT_NAME" = "$(TARGET_NAME)";
-        "PRODUCT_BUNDLE_IDENTIFIER" = "no.berlar.matlager.MatlagerUITests";
+        "PRODUCT_BUNDLE_IDENTIFIER" = "no.berlar.matlager.beta.MatlagerUITests";
         "GENERATE_INFOPLIST_FILE" = "YES";
         "CODE_SIGN_STYLE" = "Automatic";
         "TEST_TARGET_NAME" = "Matlager";

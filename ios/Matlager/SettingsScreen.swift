@@ -28,6 +28,14 @@ struct SettingsScreen: View {
                         else { change { $0.reminders = false } }
                     }
                 ))
+                Picker("Hvor ofte", selection: setting(\.intervalDays)) {
+                    Text("Hver dag").tag(1)
+                    Text("Hver tredje dag").tag(3)
+                    Text("Hver uke").tag(7)
+                }
+                Toggle("Best før", isOn: setting(\.notifyBestBefore))
+                Toggle("Siste forbruksdag", isOn: setting(\.notifyUseBy))
+                Toggle("Ta med varer med passert dato", isOn: setting(\.notifyExpired))
                 Stepper("Varsle \(store.inventory.settings.warningDays) dager før", value: setting(\.warningDays), in: 1...365)
                 if store.inventory.settings.reminders {
                     Button("Gi tillatelse til varsler") { requestNotifications() }
@@ -99,7 +107,6 @@ struct SettingsScreen: View {
             do {
                 if try await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound]) {
                     change { $0.reminders = true }
-                    await DateReminders.refresh(store.inventory)
                 } else { message = "Slå på varsler for Matlager i iPhone-innstillingene." }
             } catch { message = error.localizedDescription }
         }
@@ -170,18 +177,14 @@ enum DateReminders {
         guard inventory.settings.reminders else { return }
 
         let permission = await center.notificationSettings().authorizationStatus
+        guard !Task.isCancelled else { return }
         guard permission == .authorized || permission == .provisional else { return }
         let calendar = StockDate.localCalendar
         let now = Date(), today = StockDate.today
         let todayAtNine = calendar.date(byAdding: .hour, value: 9, to: calendar.startOfDay(for: now)) ?? now
         let firstDay = now < todayAtNine ? today : today + 1
-        let dated = inventory.batches.filter { $0.dateEpochDay != nil }
-        let grouped = Dictionary(grouping: dated) { batch in
-            max(firstDay, (batch.dateEpochDay ?? today) - inventory.settings.warningDays)
-        }
-        for day in grouped.keys.sorted().prefix(60) {
+        for (day, count) in schedule(inventory, from: firstDay) {
             guard !Task.isCancelled else { return }
-            let count = Set((grouped[day] ?? []).map(\.productId)).count
             let content = UNMutableNotificationContent()
             content.title = "Sjekk datoene i Matlager"
             content.body = count == 1 ? "Ett produkt har passert eller nærmer seg datoen." : "\(count) produkter har passert eller nærmer seg datoen."
@@ -193,5 +196,31 @@ enum DateReminders {
             try? await center.add(request)
         }
     }
-}
 
+    static func schedule(_ inventory: Inventory, from firstDay: Int) -> [(Int, Int)] {
+        let settings = inventory.settings
+        let step = settings.intervalDays
+        guard [1, 3, 7].contains(step) else { return [] }
+        let eligible = inventory.batches.filter { batch in
+            guard let due = batch.dateEpochDay else { return false }
+            return settings.includes(batch, on: due) && (settings.notifyExpired || due >= firstDay)
+        }.sorted { ($0.dateEpochDay ?? 0) < ($1.dateEpochDay ?? 0) }
+
+        var days = Set<Int>()
+        for batch in eligible {
+            guard let due = batch.dateEpochDay else { continue }
+            let start = max(firstDay, due - settings.warningDays)
+            // A fixed phase preserves the chosen cadence when the app reopens.
+            var day = start + ((4 - start) % step + step) % step
+            while days.count < 60 && (settings.notifyExpired || day <= due) {
+                days.insert(day)
+                day += step
+            }
+            if days.count == 60 { break }
+        }
+        return days.sorted().map { day in
+            let products = Set(eligible.filter { settings.includes($0, on: day) }.map(\.productId))
+            return (day, products.count)
+        }
+    }
+}

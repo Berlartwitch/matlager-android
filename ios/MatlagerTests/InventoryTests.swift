@@ -68,6 +68,22 @@ final class InventoryTests: XCTestCase {
         XCTAssertTrue(store.inventory.batches.isEmpty)
     }
 
+    @MainActor
+    func testReminderCadenceAndFiltering() {
+        var inventory = Inventory()
+        inventory.settings.intervalDays = 3
+        inventory.settings.notifyBestBefore = false
+        inventory.settings.notifyExpired = false
+        inventory.batches = [
+            Batch(productId: "one", quantity: 1, dateKind: .useBy, dateEpochDay: 106, locationId: "a", notes: ""),
+            Batch(productId: "two", quantity: 1, dateKind: .bestBefore, dateEpochDay: 106, locationId: "b", notes: "")
+        ]
+        let reminders = DateReminders.schedule(inventory, from: 100)
+        XCTAssertEqual(reminders.map { $0.0 }, [100, 103, 106])
+        XCTAssertTrue(reminders.allSatisfy { $0.1 == 1 })
+        XCTAssertTrue(DateReminders.schedule(inventory, from: 107).isEmpty)
+    }
+
     func testDateEntryValidatesCalendarAndAllowsBlank() throws {
         XCTAssertNil(try StockDate.parse(""))
         let expected = try StockDate.parse("12.12.2029")

@@ -68,6 +68,7 @@ final class StockStore: ObservableObject {
                         data.batches[index] = batch
                     } else {
                         data.batches.append(batch)
+                        data.settings.lastLocationId = batch.locationId
                     }
                     data.markSeen(batch.id)
                 }

@@ -163,6 +163,30 @@ struct StockSettings: Codable, Equatable {
     var theme = "SYSTEM"
     var reminders = false
     var warningDays = 7
+    var intervalDays = 1
+    var lastLocationId: String?
+    var notifyBestBefore = true
+    var notifyUseBy = true
+    var notifyExpired = true
+
+    init() {}
+    init(from decoder: Decoder) throws {
+        let values = try decoder.container(keyedBy: CodingKeys.self)
+        theme = try values.decode(String.self, forKey: .theme)
+        reminders = try values.decode(Bool.self, forKey: .reminders)
+        warningDays = try values.decode(Int.self, forKey: .warningDays)
+        intervalDays = try values.decodeIfPresent(Int.self, forKey: .intervalDays) ?? 1
+        lastLocationId = try values.decodeIfPresent(String.self, forKey: .lastLocationId)
+        notifyBestBefore = try values.decodeIfPresent(Bool.self, forKey: .notifyBestBefore) ?? true
+        notifyUseBy = try values.decodeIfPresent(Bool.self, forKey: .notifyUseBy) ?? true
+        notifyExpired = try values.decodeIfPresent(Bool.self, forKey: .notifyExpired) ?? true
+    }
+
+    func includes(_ batch: Batch, on day: Int) -> Bool {
+        guard let due = batch.dateEpochDay else { return false }
+        let kindEnabled = batch.dateKind == .bestBefore ? notifyBestBefore : notifyUseBy
+        return kindEnabled && due <= day + warningDays && (notifyExpired || due >= day)
+    }
 }
 
 struct Inventory: Codable, Equatable {
@@ -175,6 +199,12 @@ struct Inventory: Codable, Equatable {
     var undo: String?
     var settings = StockSettings()
     var seenBatchIds: [String]? = []
+
+    func registrationLocation(for product: Product) -> String? {
+        let last = settings.lastLocationId ?? batches.max(by: { $0.createdAt < $1.createdAt })?.locationId
+        if let last, locations.contains(where: { $0.id == last }) { return last }
+        return product.preferredLocationId
+    }
 
     func locationName(_ id: String?) -> String {
         guard let shelf = locations.first(where: { $0.id == id }) else { return "Velg lagerplass" }
@@ -192,7 +222,7 @@ struct Inventory: Codable, Equatable {
     func validate(allowUndo: Bool = true) throws {
         guard format == "matlager", (1...2).contains(version),
               ["SYSTEM", "LIGHT", "DARK"].contains(settings.theme), (1...365).contains(settings.warningDays),
-              allowUndo || undo == nil else {
+              [1, 3, 7].contains(settings.intervalDays), allowUndo || undo == nil else {
             throw InventoryError("Ugyldig Matlager-format eller innstillinger.")
         }
         for ids in [areas.map(\.id), locations.map(\.id), products.map(\.id), batches.map(\.id), seenBatchIds ?? []] {
