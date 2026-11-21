@@ -3,6 +3,10 @@ on:
   workflow_dispatch:
   push:
     branches: [main, master, beta/1.3]
+    paths-ignore:
+      - 'ios/**'
+      - '.github/workflows/ios.yml'
+      - '**/*.md'
   pull_request:
 permissions:
   contents: read
@@ -23,6 +27,14 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
       - name: Android SDK
         run: sdkmanager 'platforms;android-35' 'build-tools;35.0.0'
+      - name: Prøv navnesøk mot produktkatalogen
+        continue-on-error: true
+        env:
+          MATLAGER_LIVE_LOOKUP: '1'
+        run: |
+          report=app/build/test-results/testDebugUnitTest
+          bash ./gradlew --no-daemon testDebugUnitTest --tests '*ProductLookupLiveTest'
+          cat "$report/TEST-no.berlar.matlager.ProductLookupLiveTest.xml"
       - name: Test, lint og APK
         run: bash ./gradlew --no-daemon testDebugUnitTest lintDebug assembleDebug
       - name: Kontroller APK-signaturen
