@@ -167,13 +167,23 @@ class StockSharing(private val repo: InventoryRepository, private val photos: Ph
         if (s.host) {
             when (type) {
                 "push" -> {
-                    if (n < s.sequence || n > s.sequence + 1 || n <= 0) return@write emptyList()
+                    if (n < s.sequence || n <= 0) return@write emptyList()
+                    val parent = requireNotNull(msg).getLong("parent")
+                    if (parent !in 0 until n) return@write emptyList()
+                    if (n > s.sequence && parent != s.sequence && (parent != s.acknowledged || s.flight == null))
+                        return@write emptyList()
                     val guest = unpack(requireNotNull(msg))
                     missing(guest)?.let { return@write listOf(it) }
-                    val result = if (n == s.sequence) base else StockMerge.merge(base,local,guest)
+                    val result = when {
+                        n == s.sequence -> base
+                        parent == s.sequence -> StockMerge.merge(base,local,guest)
+                        // An ACK was lost. Only apply the difference since the sender's last applied proposal.
+                        else -> StockMerge.merge(load(s.flight),local,guest)
+                    }
                     if (n != s.sequence) {
                         replace(local,result)
-                        dao.putSync(s.copy(sequence = n, base = remember(result), partner = msg.getString("device"), confirmed = false))
+                        dao.putSync(s.copy(sequence = n, acknowledged = parent, base = remember(result), flight = remember(guest),
+                            partner = msg.getString("device"), confirmed = false))
                     }
                     status.value = "Venter på mottaksbekreftelse"
                     listOf(attach(envelope("reply",s,n),result,guest))
@@ -206,7 +216,7 @@ class StockSharing(private val repo: InventoryRepository, private val photos: Ph
                         val sent = load(s.flight)
                         val merged = StockMerge.merge(sent,reply,local)
                         replace(local,merged)
-                        val saved = s.copy(base = remember(reply), flight = null, partner = msg.getString("device"), confirmed = true)
+                        val saved = s.copy(acknowledged = n, base = remember(reply), flight = null, partner = msg.getString("device"), confirmed = true)
                         dao.putSync(saved)
                         out.add(envelope("ack",saved).toString())
                         if (merged != reply) out.add(push(saved,merged,reply))
@@ -228,10 +238,11 @@ class StockSharing(private val repo: InventoryRepository, private val photos: Ph
     }
 
     private suspend fun push(s: SyncSession, local: Inventory, base: Inventory): String {
-        val sent = s.flight?.let { load(it) } ?: local
-        val seq = if (s.flight == null) s.sequence + 1 else s.sequence
-        val packet = attach(envelope("push",s,seq),sent,base)
-        if (s.flight == null) dao.putSync(s.copy(sequence = seq, flight = remember(sent), confirmed = false))
+        // A newer proposal includes every unacknowledged change since the same parent.
+        val key = remember(local)
+        val seq = if (key == s.flight) s.sequence else s.sequence + 1
+        val packet = attach(envelope("push",s,seq).put("parent",s.acknowledged),local,base)
+        if (key != s.flight) dao.putSync(s.copy(sequence = seq, flight = key, confirmed = false))
         status.value = "Venter på mottaksbekreftelse"
         return packet
     }

@@ -61,6 +61,9 @@ class SharingIntegrationTest {
             val shelf = a.quickLocation("Bod","Hylle 1")
             val product = a.saveProductAndBatch("0700000000001","Ris",null,DateKind.BEST_BEFORE,shelf,null,10,"")
             owner.start(code,true); guest().start(code,false)
+            // Drop the first proposal entirely, then add a second offline change.
+            guest().exchange(code,null,true)
+            b.quickLocation("Kjeller","Hylle 2")
             val push = guest().exchange(code,null,true).single()
             val reply = owner.exchange(code,push).single()
             // Drop the reply. A recreated client must retry the same proposal.
@@ -77,11 +80,13 @@ class SharingIntegrationTest {
             // More stock is added while the receipt for the withdrawal is missing.
             b.saveProductAndBatch("0700000000001","Ris",null,DateKind.BEST_BEFORE,shelf,null,4,"")
             val retry = guest().exchange(code,null).single()
-            assertEquals(pending,retry)
-            val replies = guest().exchange(code,owner.exchange(code,retry).single())
-            assertEquals(2,replies.size)
-            owner.exchange(code,replies.first())
-            val finalAck = guest().exchange(code,owner.exchange(code,replies.last()).single()).single()
+            assertTrue(JSONObject(retry).getLong("n") > JSONObject(pending).getLong("n"))
+            assertEquals(JSONObject(pending).getLong("parent"),JSONObject(retry).getLong("parent"))
+            assertTrue(guest().exchange(code,result).isEmpty())
+            val latest = owner.exchange(code,retry).single()
+            assertEquals(9L,a.dao.snapshot().total(product))
+            val finalAck = guest().exchange(code,owner.exchange(code,retry).single()).single()
+            assertEquals(JSONObject(latest).getLong("n"),JSONObject(finalAck).getLong("n"))
             owner.exchange(code,finalAck)
             guest().exchange(code,result)
             assertEquals(9L,a.dao.snapshot().total(product))
