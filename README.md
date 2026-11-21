@@ -15,6 +15,14 @@ En norsk app for matlager: legg til med eller uten strekkode, skriv dato eller v
 
 Byggstatus for 1.2 vises i [GitHub Actions](https://github.com/Berlartwitch/matlager-android/actions). Testresultatene for 1.1 er bevart på [versjonsgrenen](https://github.com/Berlartwitch/matlager-android/blob/v1.1.0/TESTSTATUS.md).
 
+## Prøv 1.4 synkbeta på Android
+
+Installer Matlager Synk på begge telefonene. Den har eget lager og kan importere en Matlager-sikkerhetskopi. Åpne **Innstillinger → Del lager**. Den første oppretter en kode og sender den privat til den andre. Velg **Bruk en kode** på den andre. Begge deler hele lageret, inkludert produktbilder. Varselvalg, utseende og angrehistorikk er lokale.
+
+Telefonene finner hverandre gjennom PeerJS og utveksler lagerdata med WebRTC. Koden er en hemmelig, tilfeldig 128-bits nøkkel. AES-GCM beskytter meldinger i begge retninger. Begge apper må være åpne samtidig med nett. Ved brudd beholdes lagerendringer, siste bekreftede kopi og en påbegynt sending lokalt. Ubekreftede endringer prøves igjen ved neste endring, tilkobling og omtrent hvert 20. sekund mens forbindelsen er oppe. Kvittering sendes etter at lageret og bildene er lagret.
+
+Samtidige uttak fra samme varegruppe summeres ned til null. Når begge endrer samme tekstfelt før synk, brukes verdien fra telefonen som laget koden. Like strekkoder og hyller samles. **Avslutt deling** beholder det lokale lageret. Enkelte nett kan blokkere forbindelsen. Android-betaen deler med én annen Android-telefon.
+
 ## Prøv 1.3 beta
 
 Matlager Beta installeres ved siden av Matlager og har eget lager. Bruk **Lagre sikkerhetskopi** i Matlager og **Gjenopprett sikkerhetskopi** i betaen for å teste med en kopi av lageret ditt.

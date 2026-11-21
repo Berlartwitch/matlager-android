@@ -7,7 +7,7 @@
     <application
         android:name=".MatlagerApplication"
         android:allowBackup="false"
-        android:label="Matlager Beta"
+        android:label="Matlager Synk"
         android:icon="@drawable/ic_matlager"
         android:roundIcon="@drawable/ic_matlager"
         android:supportsRtl="true"

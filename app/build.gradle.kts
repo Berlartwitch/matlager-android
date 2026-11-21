@@ -9,11 +9,11 @@ android {
     namespace = "no.berlar.matlager"
     compileSdk = 35
     defaultConfig {
-        applicationId = "no.berlar.matlager.beta"
+        applicationId = "no.berlar.matlager.syncbeta"
         minSdk = 26
         targetSdk = 35
-        versionCode = 4
-        versionName = "1.3.0-beta1"
+        versionCode = 5
+        versionName = "1.4.0-beta1"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
     buildTypes {

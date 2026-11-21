@@ -39,6 +39,7 @@ import java.time.LocalDate
     }
     val restore = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> if (uri != null) model.prepareRestore(uri) }
     LazyColumn(Modifier.fillMaxSize().imePadding(), contentPadding = PaddingValues(20.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
+        item { SharingSettings(model) }
         item { Text("Utseende", style = MaterialTheme.typography.titleLarge) }
         item { SelectField("Fargetema", data.settings.theme, listOf("SYSTEM" to "Følg telefonen", "LIGHT" to "Lys modus", "DARK" to "Mørk modus")) {
             model.settings(data.settings.copy(theme = it))
@@ -86,7 +87,7 @@ import java.time.LocalDate
         item { OutlinedButton({ csvExport.launch("Matlager-${LocalDate.now()}.csv") }, Modifier.fillMaxWidth().heightIn(min = 56.dp)) { Text("Eksporter CSV") } }
         item { OutlinedButton({ csvImport.launch(arrayOf("text/*", "application/vnd.ms-excel", "application/octet-stream")) }, Modifier.fillMaxWidth().heightIn(min = 56.dp)) { Text("Importer CSV") } }
         item { Text("Import bruker Matlagers kolonner. Eksisterende varegruppe-ID-er hoppes over. Bruk redigering i appen for å endre eksisterende antall.", style = MaterialTheme.typography.bodySmall) }
-        item { Text("Matlager 1.3 beta · Produktnavn fra Open Food Facts (ODbL)", style = MaterialTheme.typography.labelLarge) }
+        item { Text("Matlager 1.4 synkbeta · Produktnavn fra Open Food Facts (ODbL)", style = MaterialTheme.typography.labelLarge) }
     }
 }
 

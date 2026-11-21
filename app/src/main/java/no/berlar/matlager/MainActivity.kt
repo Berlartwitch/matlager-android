@@ -16,6 +16,7 @@ class MainActivity : ComponentActivity() {
             androidx.compose.runtime.LaunchedEffect(Unit) {
                 if (savedInstanceState == null && intent.getBooleanExtra("show_expiry", false)) model.navigate(Page.Dates)
             }
+            no.berlar.matlager.sync.SharingConnection(model)
             MatlagerApp(model)
         }
     }

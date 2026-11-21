@@ -130,3 +130,11 @@ object StockRules {
             }
     }
 }
+
+@Entity(tableName = "sync_session")
+data class SyncSession(
+    @PrimaryKey val id: Int = 1,
+    val code: String, val host: Boolean, val device: String = newId(), val partner: String? = null,
+    val sequence: Long = 0, val base: String? = null, val flight: String? = null,
+    val confirmed: Boolean = false
+)
