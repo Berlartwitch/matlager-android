@@ -50,6 +50,7 @@ internal class PeerLink(context: Context, private val session: SyncSession, priv
     private var expected = 0
 
     init {
+        sharing.status.value = "Venter på den andre telefonen"
         web.settings.apply {
             javaScriptEnabled = true
             allowFileAccess = false

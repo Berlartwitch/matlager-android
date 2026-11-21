@@ -15,6 +15,39 @@ import java.io.File
 
 @RunWith(AndroidJUnit4::class)
 class SharingIntegrationTest {
+    @Test fun largePhotoIsAcknowledgedOnlyAfterItIsStored() = runBlocking<Unit> {
+        val ctx = ApplicationProvider.getApplicationContext<Context>()
+        val root = File(ctx.cacheDir,newId())
+        fun photosFor(name: String) = PhotoStore(object : android.content.ContextWrapper(ctx) {
+            override fun getFilesDir() = File(root,name)
+        })
+        val dbA = Room.inMemoryDatabaseBuilder(ctx,MatlagerDatabase::class.java).build()
+        val dbB = Room.inMemoryDatabaseBuilder(ctx,MatlagerDatabase::class.java).build()
+        try {
+            val a = InventoryRepository(dbA); val b = InventoryRepository(dbB)
+            val imagesA = photosFor("A"); val imagesB = photosFor("B")
+            val owner = StockSharing(a,imagesA,File(root,"ca")); val guest = StockSharing(b,imagesB,File(root,"cb"))
+            val bytes = ByteArray(2 * 1024 * 1024 + 16) { (it % 251).toByte() }
+            requireNotNull(imagesA.file("sample.jpg")).writeBytes(bytes)
+            val shelf = a.quickLocation("Bod","A")
+            a.saveProductAndBatch(null,"Bilde", "sample.jpg",DateKind.BEST_BEFORE,shelf,null,1,"")
+            val code = StockSharing.newCode()
+            owner.start(code,true); guest.start(code,false)
+            val first = guest.exchange(code,null,true).single()
+            val reply = owner.exchange(code,first).single()
+            val need = guest.exchange(code,reply).single()
+            assertEquals("need",JSONObject(need).getString("type"))
+            assertTrue(b.dao.products().isEmpty())
+            val parts = owner.exchange(code,need).single()
+            val retry = guest.exchange(code,parts).single()
+            val ack = guest.exchange(code,owner.exchange(code,retry).single()).single()
+            owner.exchange(code,ack)
+            val saved = requireNotNull(imagesB.file(b.dao.products().single().imageFile))
+            assertArrayEquals(bytes,saved.readBytes())
+            assertTrue(a.dao.syncSession()!!.confirmed)
+        } finally { dbA.close(); dbB.close(); root.deleteRecursively() }
+    }
+
     @Test fun lostAckRestartAndConcurrentWithdrawalsConvergeOnce() = runBlocking<Unit> {
         val ctx = ApplicationProvider.getApplicationContext<Context>()
         val first = Room.inMemoryDatabaseBuilder(ctx,MatlagerDatabase::class.java).build()

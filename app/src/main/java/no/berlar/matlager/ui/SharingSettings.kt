@@ -1,6 +1,7 @@
 package no.berlar.matlager.ui
 
 import android.content.ClipData
+import android.content.Intent
 import android.content.ClipboardManager
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
@@ -16,7 +17,8 @@ import no.berlar.matlager.sync.StockSharing
     val sharing = model.sharing
     val session by sharing.sessions.collectAsState(null)
     val status by sharing.status.collectAsState()
-    val clipboard = LocalContext.current.getSystemService(ClipboardManager::class.java)
+    val context = LocalContext.current
+    val clipboard = context.getSystemService(ClipboardManager::class.java)
     var joining by rememberSaveable { mutableStateOf(false) }
     var input by rememberSaveable { mutableStateOf("") }
     var stop by rememberSaveable { mutableStateOf(false) }
@@ -40,6 +42,10 @@ import no.berlar.matlager.sync.StockSharing
                     clipboard.setPrimaryClip(ClipData.newPlainText("Matlager",current.code))
                     model.notify("Koden er kopiert")
                 }) { Text("Kopier kode") }
+                OutlinedButton({
+                    val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT,current.code)
+                    context.startActivity(Intent.createChooser(send,"Send delingskoden"))
+                }) { Text("Send kode") }
             }
             Text(status)
             TextButton({ stop = true }) { Text("Avslutt deling") }

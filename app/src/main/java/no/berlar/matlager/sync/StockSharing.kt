@@ -16,6 +16,7 @@ class StockSharing(private val repo: InventoryRepository, private val photos: Ph
     val sessions = dao.observeSync()
     val status = MutableStateFlow("Venter på den andre telefonen")
     private val photoHashes = mutableMapOf<String,String>()
+    private var requestedPhotos = emptySet<String>()
 
     companion object {
         private const val MAX_PACKET = 48 * 1024 * 1024
@@ -29,6 +30,7 @@ class StockSharing(private val repo: InventoryRepository, private val photos: Ph
         val code = cleanCode(raw)
         require(code.matches(Regex("[0-9a-f]{32}"))) { "Koden skal inneholde 32 tegn. Kopier hele koden." }
         require(dao.syncSession() == null) { "Avslutt eksisterende deling først." }
+        requestedPhotos = emptySet()
         dao.putSync(SyncSession(code = code, host = host))
         status.value = "Venter på den andre telefonen"
     }
@@ -147,6 +149,7 @@ class StockSharing(private val repo: InventoryRepository, private val photos: Ph
             val receivedPhotos = requireNotNull(msg).getJSONObject("files")
             require(receivedPhotos.length() in 1..12)
             receivedPhotos.keys().forEach { name ->
+                if (name !in requestedPhotos) return@forEach
                 require(name.matches(Regex("[a-f0-9]{64}\\.jpg")))
                 val bytes = Base64.decode(receivedPhotos.getString(name),Base64.DEFAULT)
                 require(hash(bytes) + ".jpg" == name)
@@ -157,6 +160,7 @@ class StockSharing(private val repo: InventoryRepository, private val photos: Ph
         fun missing(stock: Inventory): String? {
             val missingNames = stock.products.mapNotNull { it.imageFile }.distinct()
                 .filter { photos.file(it)?.isFile != true }.take(12)
+            requestedPhotos = missingNames.toSet()
             return if (missingNames.isEmpty()) null else envelope("need",s,n)
                 .put("names",org.json.JSONArray(missingNames)).toString()
         }
