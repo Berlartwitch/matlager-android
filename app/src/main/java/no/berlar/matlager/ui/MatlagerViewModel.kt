@@ -10,7 +10,6 @@ import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.*
 import no.berlar.matlager.MatlagerApplication
 import no.berlar.matlager.data.*
-import no.berlar.matlager.reminders.ReminderWorker
 
 sealed interface Page {
     data object Home : Page
@@ -119,7 +118,6 @@ class MatlagerViewModel(application: Application) : AndroidViewModel(application
     }
     fun settings(settings: AppSettings) {
         run(after = {
-            ReminderWorker.schedule(app)
             if (!settings.reminders) app.getSystemService(android.app.NotificationManager::class.java).cancel(110)
         }) { repo.settings(settings) }
     }

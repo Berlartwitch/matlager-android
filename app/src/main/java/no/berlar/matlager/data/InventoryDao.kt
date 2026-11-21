@@ -12,6 +12,7 @@ abstract class InventoryDao {
     @Query("SELECT * FROM batches WHERE quantity > 0 ORDER BY dateEpochDay IS NULL, dateEpochDay, createdAt") abstract suspend fun batches(): List<Batch>
     @Query("SELECT * FROM undo_withdrawal WHERE id=1") abstract suspend fun undo(): UndoWithdrawal?
     @Query("SELECT * FROM settings WHERE id=1") abstract suspend fun settings(): AppSettings?
+    @Query("SELECT * FROM settings WHERE id=1") abstract fun observeSettings(): Flow<AppSettings?>
     @Upsert abstract suspend fun setSettings(settings: AppSettings)
     @Query("SELECT * FROM products WHERE barcode=:code LIMIT 1") abstract suspend fun productByBarcode(code: String): Product?
     @Query("SELECT * FROM batches WHERE id=:id") abstract suspend fun batch(id: String): Batch?
@@ -49,7 +50,7 @@ abstract class InventoryDao {
     open suspend fun snapshot(): Inventory = Inventory(areas(), locations(), products(), batches(), undo(), settings() ?: AppSettings(), seenIds())
 }
 
-@Database(entities = [Area::class, Location::class, Product::class, Batch::class, UndoWithdrawal::class, AppSettings::class, SeenBatch::class], version = 2, exportSchema = true)
+@Database(entities = [Area::class, Location::class, Product::class, Batch::class, UndoWithdrawal::class, AppSettings::class, SeenBatch::class], version = 3, exportSchema = true)
 abstract class MatlagerDatabase : RoomDatabase() {
     abstract fun dao(): InventoryDao
     fun observe(): Flow<Inventory> = invalidationTracker.createFlow("areas", "locations", "products", "batches", "undo_withdrawal", "settings", "seen_batches")

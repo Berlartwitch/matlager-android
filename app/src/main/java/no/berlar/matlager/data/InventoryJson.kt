@@ -20,7 +20,10 @@ object InventoryJson {
             "notes" to it.notes, "createdAt" to it.createdAt) },
         "undo" to data.undo?.payload,
         "seenBatchIds" to JSONArray(data.seenBatchIds),
-        "settings" to obj("theme" to data.settings.theme, "reminders" to data.settings.reminders, "warningDays" to data.settings.warningDays)
+        "settings" to obj("theme" to data.settings.theme, "reminders" to data.settings.reminders, "warningDays" to data.settings.warningDays,
+            "lastLocationId" to data.settings.lastLocationId, "intervalDays" to data.settings.intervalDays,
+            "notifyBestBefore" to data.settings.notifyBestBefore, "notifyUseBy" to data.settings.notifyUseBy,
+            "notifyExpired" to data.settings.notifyExpired)
     ).toString()
 
     fun decode(text: String): Inventory {
@@ -35,7 +38,10 @@ object InventoryJson {
             json.getJSONArray("batches").mapObjects { Batch(it.getString("id"), it.getString("productId"), it.getInt("quantity"),
                 it.getString("dateKind"), if (it.isNull("dateEpochDay")) null else it.getLong("dateEpochDay"), it.getString("locationId"), it.getString("notes"), it.getLong("createdAt")) },
             json.nullable("undo")?.let { UndoWithdrawal(payload = it) },
-            AppSettings(theme = settings.getString("theme"), reminders = settings.getBoolean("reminders"), warningDays = settings.getInt("warningDays")),
+            AppSettings(theme = settings.getString("theme"), reminders = settings.getBoolean("reminders"), warningDays = settings.getInt("warningDays"),
+                lastLocationId = settings.nullable("lastLocationId"), intervalDays = settings.optInt("intervalDays", 1),
+                notifyBestBefore = settings.optBoolean("notifyBestBefore", true), notifyUseBy = settings.optBoolean("notifyUseBy", true),
+                notifyExpired = settings.optBoolean("notifyExpired", true)),
             json.optJSONArray("seenBatchIds")?.let { values -> (0 until values.length()).map { values.getString(it) } }.orEmpty()
         )
         validate(data)
@@ -65,6 +71,7 @@ object InventoryJson {
             require(it.productId in productIds && it.locationId in locationIds) { "En vare mangler produkt eller lagerplass." }
             require(it.notes.length <= 4000 && it.createdAt >= 0)
         }
+        require(data.settings.intervalDays in listOf(1, 3, 7))
         require(data.settings.theme in setOf("SYSTEM", "LIGHT", "DARK") && data.settings.warningDays in 1..365)
     }
 }

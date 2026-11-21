@@ -2,7 +2,7 @@ name: Android APK og tester
 on:
   workflow_dispatch:
   push:
-    branches: [main, master]
+    branches: [main, master, beta/1.3]
   pull_request:
 permissions:
   contents: read

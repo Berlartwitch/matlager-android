@@ -15,6 +15,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
@@ -96,6 +98,9 @@ private val DateSeparators = VisualTransformation { text ->
 
 @Composable fun DateInput(value: String, onChange: (String) -> Unit) {
     val context = LocalContext.current
+    val focusManager = LocalFocusManager.current
+    val keyboard = LocalSoftwareKeyboardController.current
+    fun finish() { focusManager.clearFocus(force = true); keyboard?.hide() }
     var focused by remember { mutableStateOf(false) }
     val parsed = remember(value) { runCatching { DateEntry.parse(value) } }
     val showError = parsed.isFailure && (!focused || value.count { it in '0'..'9' } >= 6)
@@ -103,7 +108,11 @@ private val DateSeparators = VisualTransformation { text ->
         OutlinedTextField(value, { input ->
             val updated = DateEntry.keyboardValue(input)
             val limit = if (updated.all { it in '0'..'9' }) 8 else 20
-            if (updated.length <= limit) onChange(updated)
+            if (updated.length <= limit) {
+                onChange(updated)
+                if (input.length >= value.length && (updated.length == 6 || updated.length == 8) &&
+                    runCatching { DateEntry.parse(updated) }.getOrNull() != null) finish()
+            }
         },
             Modifier.fillMaxWidth().onFocusChanged { focused = it.isFocused },
             label = { Text("Dato (valgfritt)") }, placeholder = { Text("DD.MM.ÅÅ") },
@@ -113,6 +122,7 @@ private val DateSeparators = VisualTransformation { text ->
             supportingText = { Text(if (showError) parsed.exceptionOrNull()?.message.orEmpty() else "La feltet stå tomt for å legge til uten dato.") },
             trailingIcon = { if (value.isNotEmpty()) IconButton({ onChange("") }) { Icon(Icons.Outlined.Close, "Fjern dato") } })
         OutlinedButton(onClick = {
+        finish()
         val initial = parsed.getOrNull()?.let(LocalDate::ofEpochDay) ?: LocalDate.now()
         DatePickerDialog(context, { _, year, month, day -> onChange(DateEntry.keyboardValue(LocalDate.of(year, month + 1, day).toEpochDay())) },
             initial.year, initial.monthValue - 1, initial.dayOfMonth).apply {

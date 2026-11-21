@@ -27,7 +27,7 @@ class ReminderWorker(context: Context, params: WorkerParameters) : CoroutineWork
         return try {
             val today = LocalDate.now().toEpochDay()
             val inventory = app.repository.dao.snapshot()
-            val due = inventory.batches.filter { it.dateEpochDay?.let { day -> day <= today + settings.warningDays } == true }
+            val due = inventory.batches.filter { settings.shouldNotify(it, today) }
             val manager = app.getSystemService(NotificationManager::class.java)
             manager.createNotificationChannel(NotificationChannel(CHANNEL, "Holdbarhet", NotificationManager.IMPORTANCE_DEFAULT))
             if (due.isEmpty()) { manager.cancel(110); return Result.success() }
@@ -49,9 +49,15 @@ class ReminderWorker(context: Context, params: WorkerParameters) : CoroutineWork
 
     companion object {
         private const val CHANNEL = "expiry"
-        fun schedule(context: Context) {
-            WorkManager.getInstance(context).enqueueUniquePeriodicWork("matlager-expiry", ExistingPeriodicWorkPolicy.KEEP,
-                PeriodicWorkRequestBuilder<ReminderWorker>(24, TimeUnit.HOURS).build())
+        fun schedule(context: Context, intervalDays: Int?) {
+            val work = WorkManager.getInstance(context)
+            if (intervalDays == null) {
+                work.cancelUniqueWork("matlager-expiry")
+                context.getSystemService(NotificationManager::class.java).cancel(110)
+                return
+            }
+            work.enqueueUniquePeriodicWork("matlager-expiry", ExistingPeriodicWorkPolicy.UPDATE,
+                PeriodicWorkRequestBuilder<ReminderWorker>(intervalDays.toLong(), TimeUnit.DAYS).build())
         }
         fun checkNow(context: Context) {
             WorkManager.getInstance(context).enqueueUniqueWork("matlager-expiry-now", ExistingWorkPolicy.REPLACE,

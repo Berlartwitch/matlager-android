@@ -53,7 +53,22 @@ data class Batch(
 data class UndoWithdrawal(@PrimaryKey val id: Int = 1, val payload: String)
 
 @Entity(tableName = "settings")
-data class AppSettings(@PrimaryKey val id: Int = 1, val theme: String = "SYSTEM", val reminders: Boolean = false, val warningDays: Int = 7)
+data class AppSettings(@PrimaryKey val id: Int = 1, val theme: String = "SYSTEM", val reminders: Boolean = false, val warningDays: Int = 7,
+    val lastLocationId: String? = null,
+    @ColumnInfo(defaultValue = "1") val intervalDays: Int = 1,
+    @ColumnInfo(defaultValue = "1") val notifyBestBefore: Boolean = true,
+    @ColumnInfo(defaultValue = "1") val notifyUseBy: Boolean = true,
+    @ColumnInfo(defaultValue = "1") val notifyExpired: Boolean = true
+) {
+    fun shouldNotify(batch: Batch, today: Long): Boolean {
+        val day = batch.dateEpochDay ?: return false
+        val includeKind = when (DateKind.parse(batch.dateKind)) {
+            DateKind.BEST_BEFORE -> notifyBestBefore
+            DateKind.USE_BY -> notifyUseBy
+        }
+        return includeKind && day <= today + warningDays && (day >= today || notifyExpired)
+    }
+}
 
 /** Retained after consumption/deletion so reimporting an old CSV cannot resurrect stock. */
 @Entity(tableName = "seen_batches")
@@ -68,6 +83,11 @@ data class Inventory(
     val settings: AppSettings = AppSettings(),
     val seenBatchIds: List<String> = emptyList()
 ) {
+    fun registrationLocation(product: Product?): String? {
+        val last = settings.lastLocationId ?: batches.maxByOrNull { it.createdAt }?.locationId
+        return last?.takeIf { id -> locations.any { it.id == id } } ?: product?.preferredLocationId
+    }
+
     fun locationName(id: String?): String {
         val location = locations.firstOrNull { it.id == id } ?: return "Velg lagerplass"
         return listOfNotNull(areas.firstOrNull { it.id == location.areaId }?.name, location.name).joinToString(" / ")

@@ -13,6 +13,7 @@ class InventoryRepository(val database: MatlagerDatabase) {
     suspend fun settings(settings: AppSettings) = write {
         require(settings.theme in setOf("SYSTEM", "LIGHT", "DARK"))
         require(settings.warningDays in 1..365) { "Velg mellom 1 og 365 dager." }
+        require(settings.intervalDays in listOf(1, 3, 7))
         dao.setSettings(settings)
     }
 
@@ -36,6 +37,7 @@ class InventoryRepository(val database: MatlagerDatabase) {
         if (existing == null) dao.insertProduct(product) else dao.updateProduct(product)
         dao.insertBatch(Batch(productId = product.id, quantity = count, dateKind = kind.name,
             dateEpochDay = date, locationId = locationId, notes = notes.trim()))
+        dao.setSettings((dao.settings() ?: AppSettings()).copy(lastLocationId = locationId))
         product.id
     }
 

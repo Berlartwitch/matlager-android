@@ -35,7 +35,8 @@ class MigrationTest {
             execSQL("INSERT INTO undo_withdrawal VALUES (1,?)", arrayOf(undo))
             close()
         }
-        val upgraded = Room.databaseBuilder(context, MatlagerDatabase::class.java, name).addMigrations(MIGRATION_1_2).build()
+        helper.runMigrationsAndValidate(name, 2, true, MIGRATION_1_2).close()
+        val upgraded = Room.databaseBuilder(context, MatlagerDatabase::class.java, name).addMigrations(MIGRATION_1_2, MIGRATION_2_3).build()
         try {
             val snapshot = upgraded.dao().snapshot()
             assertEquals(old.products, snapshot.products); assertEquals(old.batches, snapshot.batches)
@@ -47,7 +48,6 @@ class MigrationTest {
             val manual = repo.saveProductAndBatch(null, "Ris", null, DateKind.BEST_BEFORE, "shelf", null, 2, "")
             assertNull(repo.dao.product(manual)?.barcode); assertNull(repo.dao.stock(manual).single().dateEpochDay)
         } finally { upgraded.close() }
-        helper.runMigrationsAndValidate(name, 2, true, MIGRATION_1_2).close()
         context.deleteDatabase(name)
     }
 }

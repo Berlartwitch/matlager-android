@@ -32,3 +32,12 @@ val MIGRATION_1_2 = object : Migration(1, 2) {
         db.execSQL("CREATE INDEX index_batches_dateEpochDay ON batches(dateEpochDay)")
     }
 }
+
+val MIGRATION_2_3 = object : Migration(2, 3) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("ALTER TABLE settings ADD COLUMN lastLocationId TEXT")
+        for (column in listOf("intervalDays", "notifyBestBefore", "notifyUseBy", "notifyExpired")) {
+            db.execSQL("ALTER TABLE settings ADD COLUMN ${column} INTEGER NOT NULL DEFAULT 1")
+        }
+    }
+}

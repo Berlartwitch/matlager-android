@@ -55,19 +55,32 @@ import no.berlar.matlager.data.*
     val existing = if (productId != null) data.products.firstOrNull { it.id == productId }
         else barcode?.let { code -> data.products.firstOrNull { it.barcode == code } }
     var name by rememberSaveable(barcode) { mutableStateOf(existing?.name ?: "") }
+    var nameEdited by rememberSaveable(barcode) { mutableStateOf(false) }
+    var lookupMessage by rememberSaveable(barcode) { mutableStateOf("") }
+    LaunchedEffect(barcode, existing?.id) {
+        if (existing == null && barcode != null && ProductLookup.supports(barcode) && !nameEdited && name.isBlank()) {
+            lookupMessage = "Søker etter produktnavn …"
+            val found = ProductLookup.findName(barcode)
+            if (!nameEdited) {
+                if (found != null) name = found
+                lookupMessage = if (found == null) "Fant ikke navn på nett. Skriv inn navnet selv." else "Navn fra Open Food Facts"
+            }
+        }
+    }
     var image by rememberSaveable(barcode) { mutableStateOf(existing?.imageFile) }
     var count by rememberSaveable(barcode) { mutableStateOf("1") }
     var kind by rememberSaveable(barcode) { mutableStateOf(existing?.defaultDateKind ?: DateKind.BEST_BEFORE.name) }
     // Intentionally blank for each scan, including previously registered products.
     var dateText by rememberSaveable(barcode) { mutableStateOf("") }
-    var location by rememberSaveable(barcode) { mutableStateOf(existing?.preferredLocationId) }
+    var location by rememberSaveable(barcode) { mutableStateOf(data.registrationLocation(existing)) }
     var notes by rememberSaveable(barcode) { mutableStateOf("") }
     var newPlace by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).imePadding().padding(20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
         Text(if (existing == null) "Nytt produkt" else "Produktet er gjenkjent", style = MaterialTheme.typography.titleLarge)
         Text(barcode?.let { "Strekkode: $it" } ?: "Uten strekkode", style = MaterialTheme.typography.bodySmall)
-        OutlinedTextField(name, { if (it.length <= 200) name = it }, Modifier.fillMaxWidth(), label = { Text("Produktnavn") }, singleLine = true)
+        OutlinedTextField(name, { if (it.length <= 200) { nameEdited = true; name = it } }, Modifier.fillMaxWidth(), label = { Text("Produktnavn") }, singleLine = true)
+        if (!nameEdited && lookupMessage.isNotBlank()) Text(lookupMessage, style = MaterialTheme.typography.bodySmall)
         PhotoControls(model, image) { image = it }
         OutlinedTextField(count, { if (it.length <= 7 && it.all(Char::isDigit)) count = it }, Modifier.fillMaxWidth(),
             label = { Text("Antall") }, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))

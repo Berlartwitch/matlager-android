@@ -45,16 +45,25 @@ import java.time.LocalDate
         } }
         item { HorizontalDivider(); Spacer(Modifier.height(16.dp)); Text("Varsler om holdbarhet", style = MaterialTheme.typography.titleLarge) }
         item { Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("Daglige påminnelser", Modifier.weight(1f))
+            Text("Påminnelser om dato", Modifier.weight(1f))
             Switch(data.settings.reminders, { enabled ->
                 if (enabled && Build.VERSION.SDK_INT >= 33 && ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED)
                     permission.launch(Manifest.permission.POST_NOTIFICATIONS)
                 else model.settings(data.settings.copy(reminders = enabled))
             })
         } }
+        item { SelectField("Hvor ofte", data.settings.intervalDays.toString(),
+            listOf("1" to "Hver dag", "3" to "Hver tredje dag", "7" to "Hver uke")) {
+                model.settings(data.settings.copy(intervalDays = it.toInt()))
+        } }
+        item {
+            ReminderToggle("Best før", data.settings.notifyBestBefore, !model.busy) { model.settings(data.settings.copy(notifyBestBefore = it)) }
+            ReminderToggle("Siste forbruksdag", data.settings.notifyUseBy, !model.busy) { model.settings(data.settings.copy(notifyUseBy = it)) }
+            ReminderToggle("Ta med varer med passert dato", data.settings.notifyExpired, !model.busy) { model.settings(data.settings.copy(notifyExpired = it)) }
+        }
         item { OutlinedTextField(days, { if (it.length <= 3 && it.all(Char::isDigit)) days = it }, Modifier.fillMaxWidth(),
             label = { Text("Varsle antall dager før dato") }, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-            supportingText = { Text("1–365 dager. Varer med passert dato tas også med.") }) }
+            supportingText = { Text("1–365 dager.") }) }
         item { Button({ model.settings(data.settings.copy(warningDays = requireNotNull(days.toIntOrNull()))) },
             enabled = (days.toIntOrNull() ?: 0) in 1..365 && days.toIntOrNull() != data.settings.warningDays) { Text("Lagre varslingsgrense") } }
         item {
@@ -77,6 +86,13 @@ import java.time.LocalDate
         item { OutlinedButton({ csvExport.launch("Matlager-${LocalDate.now()}.csv") }, Modifier.fillMaxWidth().heightIn(min = 56.dp)) { Text("Eksporter CSV") } }
         item { OutlinedButton({ csvImport.launch(arrayOf("text/*", "application/vnd.ms-excel", "application/octet-stream")) }, Modifier.fillMaxWidth().heightIn(min = 56.dp)) { Text("Importer CSV") } }
         item { Text("Import bruker Matlagers kolonner. Eksisterende varegruppe-ID-er hoppes over. Bruk redigering i appen for å endre eksisterende antall.", style = MaterialTheme.typography.bodySmall) }
-        item { Text("Matlager 1.2 · Lokalt på telefonen", style = MaterialTheme.typography.labelLarge) }
+        item { Text("Matlager 1.3 beta · Produktnavn fra Open Food Facts (ODbL)", style = MaterialTheme.typography.labelLarge) }
+    }
+}
+
+@Composable private fun ReminderToggle(label: String, checked: Boolean, enabled: Boolean, change: (Boolean) -> Unit) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Text(label, Modifier.weight(1f))
+        Switch(checked, change, enabled = enabled)
     }
 }
