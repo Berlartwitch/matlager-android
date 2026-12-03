@@ -37,7 +37,7 @@ class StockSharing(private val repo: InventoryRepository, private val photos: Ph
         requestedPhotos.clear()
         contacts.clear()
         dao.putSync(SyncSession(code = code, host = host))
-        status.value = "Venter på den andre telefonen"
+        status.value = "Venter på andre i gruppen"
     }
 
     suspend fun stop() = repo.write { dao.unlinkSync(); contacts.clear(); requestedPhotos.clear(); status.value = "Deling avsluttet" }

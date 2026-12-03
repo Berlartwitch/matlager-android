@@ -12,6 +12,7 @@ internal class GroupStock {
     private data class Cell(val time: Long, val device: String, val value: Any)
     private val cells = sortedMapOf<String,Cell>()
     private var clock = 0L
+    private val duplicates = mutableMapOf<String,MutableList<String>>()
 
     companion object {
         private val tables = listOf("areas","locations","products","batches")
@@ -47,7 +48,13 @@ internal class GroupStock {
     fun merge(other: GroupStock) {
         for ((key,incoming) in other.cells) {
             val here = cells[key]
-            if (here == null || incoming.time > here.time || (incoming.time == here.time && incoming.device > here.device))
+            if (here != null && key.endsWith("/initial") && here.value.toString() != incoming.value.toString()) {
+                // Rejoining with a current copy must not subtract the group's withdrawals twice.
+                // A consumed ID imported from an older backup stays consumed.
+                val a = (here.value as Number).toLong()
+                val b = (incoming.value as Number).toLong()
+                if (b == 0L || (a != 0L && b > a)) cells[key] = incoming
+            } else if (here == null || incoming.time > here.time || (incoming.time == here.time && incoming.device > here.device))
                 cells[key] = incoming
         }
         clock = maxOf(clock,other.clock)
@@ -71,7 +78,13 @@ internal class GroupStock {
         val previous = rows(before)
         val next = rows(after)
         val time = ++clock
-        fun write(key: String, value: Any) { cells[key] = Cell(time,device,value) }
+        fun write(key: String, value: Any) {
+            val cell = Cell(time,device,value)
+            cells[key] = cell
+            // A visible row can represent shelves or products created independently.
+            for (alias in duplicates[key.substringBeforeLast('/')].orEmpty())
+                cells[alias + "/" + key.substringAfterLast('/')] = cell
+        }
         for (id in previous.keys + next.keys) {
             val old = previous[id]
             val row = next[id]
@@ -109,6 +122,7 @@ internal class GroupStock {
 
     /** Resolve duplicate barcodes and shelf names by stable IDs, keeping all their batches. */
     fun inventory(): Inventory {
+        duplicates.clear()
         val groups = tables.associateWith { sortedMapOf<String,JSONObject>() }
         for ((key,cell) in cells) {
             val (table,id,field) = key.split('/')
@@ -135,6 +149,10 @@ internal class GroupStock {
         shelves.values.forEach { it.put("areaId",areaIds.getValue(it.getString("areaId"))) }
         val shelfIds = aliases(shelves) { it.getString("areaId") to it.getString("name").lowercase() }
         val productIds = aliases(products) { if (it.isNull("barcode")) "id:" + it.getString("id") else "code:" + it.getString("barcode") }
+        for ((table,ids) in listOf("areas" to areaIds,"locations" to shelfIds,"products" to productIds)) {
+            for ((id,canonical) in ids) if (id != canonical)
+                duplicates.getOrPut(table + "/" + canonical) { mutableListOf() }.add(table + "/" + id)
+        }
         products.values.forEach { it.put("preferredLocationId",shelfIds[it.optString("preferredLocationId")] ?: JSONObject.NULL) }
         for (row in batches) {
             row.put("productId",productIds.getValue(row.getString("productId")))

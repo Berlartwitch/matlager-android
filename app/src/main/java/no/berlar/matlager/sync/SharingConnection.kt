@@ -40,7 +40,7 @@ internal class PeerLink(context: Context, private val session: SyncSession, priv
                         private val inventory: Flow<no.berlar.matlager.data.Inventory>) {
     private val origin = "https://appassets.androidplatform.net"
     val web = WebView(context)
-    private val events = Channel<String>(16)
+    private val events = Channel<String>(8)
     private val signals = Channel<Unit>(Channel.CONFLATED)
     @Volatile private var connected = false
     @Volatile private var closed = false
@@ -104,7 +104,9 @@ internal class PeerLink(context: Context, private val session: SyncSession, priv
     }
 
     private suspend fun exchange(input: String?) {
-        if (!connected || closed || outgoing.size >= 3) return
+        if (!connected || closed) return
+        while (outgoing.size >= 3 && connected && !closed) delay(50)
+        if (!connected || closed) return
         try {
             val messages = withContext(Dispatchers.IO) { sharing.exchange(session.code,input) }
             for (text in messages) {
