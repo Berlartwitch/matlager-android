@@ -1,77 +1,87 @@
-/* Two fixed roles discover each other through PeerServer. The pairing secret stays on-device. */
 'use strict';
-const enc = new TextEncoder(), dec = new TextDecoder('utf-8', {fatal:true});
-const wireLimit = 52 * 1024 * 1024;
-const sliceSize = 24576;
-let peer, channel, sendingKey, receivingKey, remoteId, isHost, ownId, connectingSince = 0;
-let receiving = Promise.resolve(), sending = Promise.resolve();
+// The broker only sees a random-looking group topic and authenticated ciphertext.
+// Encrypt each fragment independently so a bad fragment cannot allocate a large transfer.
+const enc = new TextEncoder(), dec = new TextDecoder('utf-8',{fatal:true});
+const limit = 48 * 1024 * 1024, chunk = 48000, bridgeChunk = 24576;
 const hex = bytes => Array.from(new Uint8Array(bytes), b => b.toString(16).padStart(2,'0')).join('');
-async function derive(code, purpose) {
-  return crypto.subtle.digest('SHA-256', enc.encode('matlager-webrtc-v1/' + purpose + '/' + code));
+const digest = s => crypto.subtle.digest('SHA-256',enc.encode(s));
+const clients = new Set(), transfers = new Map(), seen = new Map();
+let key, topic, device, sending = Promise.resolve(), received = Promise.resolve();
+function expire() {
+  const now = Date.now();
+  for (const [id,t] of transfers) if (now-t.last>90000) transfers.delete(id);
+  for (const [id,time] of seen) if (now-time>120000) seen.delete(id);
 }
-async function cipherKey(code, role) {
-  return crypto.subtle.importKey('raw', await derive(code, role + '/key'), {name:'AES-GCM'}, false, ['encrypt','decrypt']);
-}
-function clearConnection(c) {
-  if (c !== channel) return;
-  channel = undefined; connectingSince = 0;
-  AndroidSync.connection(false);
-}
-function bind(c) {
-  if (c.peer !== remoteId || (channel && channel !== c)) { c.close(); return; }
-  channel = c;
-  connectingSince = Date.now();
-  c.on('open', () => { if (channel === c) AndroidSync.connection(true); });
-  c.on('close', () => clearConnection(c));
-  c.on('error', () => { clearConnection(c); c.close(); });
-  c.on('data', raw => {
-    receiving = receiving.then(async () => {
-      if (channel !== c || !(raw instanceof ArrayBuffer || ArrayBuffer.isView(raw))) return;
-      const bytes = raw instanceof ArrayBuffer ? new Uint8Array(raw) : new Uint8Array(raw.buffer,raw.byteOffset,raw.byteLength);
-      if (bytes.length < 28 || bytes.length > wireLimit) throw Error('size');
-      const clear = await crypto.subtle.decrypt({name:'AES-GCM',iv:bytes.subarray(0,12)}, receivingKey, bytes.subarray(12));
-      if (channel !== c) return;
-      const text = dec.decode(clear);
-      AndroidSync.begin(text.length);
-      for (let i=0;i<text.length;i+=sliceSize) AndroidSync.append(text.slice(i,i+sliceSize));
-      AndroidSync.finish();
-    }).catch(() => { clearConnection(c); c.close(); });
-  });
-}
-function tick() {
-  if (!peer || peer.destroyed) {
-    peer = new Peer(ownId,{secure:true,debug:0});
-    peer.on('connection', c => { if (isHost) bind(c); else c.close(); });
-    peer.on('error', () => { if (channel && !channel.open) { const c=channel; clearConnection(c); c.close(); } });
-    return;
+async function accept(packet) {
+  if (packet.length<64 || packet.length>chunk+256) return;
+  const plain = new Uint8Array(await crypto.subtle.decrypt(
+    {name:'AES-GCM',iv:packet.slice(0,12)},key,packet.slice(12)));
+  const headerEnd=plain.indexOf(10);
+  if(headerEnd<0 || headerEnd>160) return;
+  const [from,to,id,index,total]=JSON.parse(dec.decode(plain.slice(0,headerEnd)));
+  if(from===device || (to && to!==device) || seen.has(id)) return;
+  if(!Number.isInteger(index)||!Number.isInteger(total)||index<0||index>=total||total>Math.ceil(limit/chunk)) return;
+  if(!transfers.has(id)) {
+    if(transfers.size>=8) transfers.delete(transfers.keys().next().value);
+    transfers.set(id,{from,total,parts:new Map(),last:Date.now()});
   }
-  if (peer.disconnected) { try { peer.reconnect(); } catch (_) {} }
-  if (channel && !channel.open && Date.now()-connectingSince > 20000) {
-    const old=channel; clearConnection(old); old.close();
-  }
-  if (!isHost && peer.open && !channel) bind(peer.connect(remoteId,{reliable:true,serialization:'binary'}));
+  const t=transfers.get(id);
+  if(t.from!==from || t.total!==total) return;
+  t.last=Date.now();
+  t.parts.set(index,plain.slice(headerEnd+1));
+  if(t.parts.size!==total) return;
+  transfers.delete(id); seen.set(id,Date.now());
+  const decoder=new TextDecoder('utf-8',{fatal:true});
+  const parts=[];
+  for(let i=0;i<total;i++) parts.push(decoder.decode(t.parts.get(i),{stream:i+1<total}));
+  const text=parts.join('');
+  if(text.length>limit || JSON.parse(text).device!==from) return;
+  AndroidSync.begin(text.length);
+  for(let i=0;i<text.length;i+=bridgeChunk) AndroidSync.append(text.slice(i,i+bridgeChunk));
+  AndroidSync.finish();
 }
-async function start(code, host) {
-  isHost = host;
-  const me=host?'owner':'member', them=host?'member':'owner';
-  ownId = 'ml14-' + hex(await derive(code,me+'/id')).slice(0,40);
-  remoteId = 'ml14-' + hex(await derive(code,them+'/id')).slice(0,40);
-  sendingKey=await cipherKey(code,me); receivingKey=await cipherKey(code,them);
-  tick(); setInterval(tick,5000);
+async function start(code,id) {
+  device=id;
+  topic='matlager/v15/'+hex(await digest('topic/'+code));
+  key=await crypto.subtle.importKey('raw',await digest('key/'+code),{name:'AES-GCM'},false,['encrypt','decrypt']);
+  setInterval(expire,15000);
+  for(const url of ['wss://broker.emqx.io:8084/mqtt','wss://test.mosquitto.org:8081/mqtt']) {
+    const client=mqtt.connect(url,{clean:true,reconnectPeriod:7000,connectTimeout:10000,keepalive:30,
+      queueQoSZero:false,resubscribe:false,clientId:'ml'+hex(crypto.getRandomValues(new Uint8Array(10)))});
+    client.on('error',()=>{});
+    client.on('connect',()=>client.subscribe(topic,{qos:0},(error,granted)=>{
+      if(error || !client.connected || !granted?.length || granted[0].qos===128) return;
+      clients.add(client); AndroidSync.connection(true);
+    }));
+    client.on('close',()=>{clients.delete(client); if(!clients.size) AndroidSync.connection(false);});
+    client.on('message',(name,packet)=>{
+      if(name===topic) received=received.then(()=>accept(packet)).catch(()=>{});
+    });
+  }
 }
 function transmit(token) {
-  sending=sending.then(async () => {
-    const c=channel;
-    if (!c || !c.open) return;
-    let parts=[], part;
-    for(let offset=0;(part=AndroidSync.slice(token,offset)).length;offset+=sliceSize) parts.push(part);
-    if (!parts.length) return;
-    const iv=crypto.getRandomValues(new Uint8Array(12));
-    const clear=enc.encode(parts.join(''));
-    if(clear.length+28>wireLimit) { AndroidSync.problem("Oppdateringen er for stor."); return; }
-    const encrypted = new Uint8Array(await crypto.subtle.encrypt({name:'AES-GCM',iv},sendingKey,clear));
-    const out=new Uint8Array(iv.length+encrypted.length); out.set(iv); out.set(encrypted,iv.length);
-    if (channel===c && c.open) c.send(out.buffer);
-  }).catch(() => AndroidSync.problem("Avbrutt sending. Prøver igjen.")).finally(() => AndroidSync.release(token));
+  sending=sending.then(async()=>{
+    const parts=[];
+    for(let offset=0;;offset+=bridgeChunk) {
+      const part=AndroidSync.slice(token,offset);
+      if(!part.length) break;
+      parts.push(part);
+    }
+    const text=parts.join('');
+    if(!text || !clients.size) return;
+    const to=JSON.parse(text).to||'', bytes=enc.encode(text);
+    if(bytes.length>limit) throw Error('size');
+    const id=hex(crypto.getRandomValues(new Uint8Array(16))), total=Math.ceil(bytes.length/chunk);
+    for(let i=0;i<total && clients.size;i++) {
+      const header=enc.encode(JSON.stringify([device,to,id,i,total])+'\n');
+      const part=bytes.subarray(i*chunk,(i+1)*chunk);
+      const plain=new Uint8Array(header.length+part.length);plain.set(header);plain.set(part,header.length);
+      const iv=crypto.getRandomValues(new Uint8Array(12));
+      const cipher=new Uint8Array(await crypto.subtle.encrypt({name:'AES-GCM',iv},key,plain));
+      const packet=new Uint8Array(iv.length+cipher.length);packet.set(iv);packet.set(cipher,iv.length);
+      for(const client of clients) if(client.connected) client.publish(topic,packet,{qos:0,retain:false});
+      if(total>1) await new Promise(resolve=>setTimeout(resolve,45));
+    }
+  }).catch(()=>AndroidSync.problem('Avbrutt sending. Prøver igjen.')).finally(()=>AndroidSync.release(token));
 }
 AndroidSync.ready();

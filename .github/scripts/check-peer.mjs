@@ -1,61 +1,40 @@
 import assert from 'node:assert/strict';
 import {createServer} from 'node:http';
 import {readFile} from 'node:fs/promises';
-import {randomBytes} from 'node:crypto';
-import {setTimeout as sleep} from 'node:timers/promises';
+import {randomBytes,randomUUID} from 'node:crypto';
 import {chromium} from 'playwright-core';
-import {PeerServer} from 'peer';
-
-const live = process.argv.includes('--live');
-const files = new URL('../../app/src/main/assets/peer/', import.meta.url);
-const listen = server => new Promise(resolve => server.listen(0,'127.0.0.1',resolve));
-let peerPort;
-if (!live) {
-  // Production WebRTC, discovery in a local PeerServer so this check also works offline.
-  const app = PeerServer({host:'127.0.0.1',port:0,path:'/signal'}, server => { peerPort=server.address().port; });
-  while (!peerPort) await sleep(25);
-}
-const server=createServer(async (req,res) => {
-  const path=req.url.slice(1) || 'index.html';
-  if(!['index.html','sharing.js','peerjs.min.js'].includes(path)) {res.writeHead(404).end();return;}
-  let body=await readFile(new URL(path,files),'utf8');
-  if(!live && path==='peerjs.min.js') {
-    body+='\n;globalThis.Peer=class extends globalThis.Peer { constructor(id,options){super(id,{...options,host:"127.0.0.1",port:'+peerPort+',path:"/signal",secure:false,config:{iceServers:[]}});} };';
-  }
-  if(!live && path==='index.html') body=body.replace('connect-src ','connect-src http://127.0.0.1:* ws://127.0.0.1:* ');
-  res.setHeader('Content-Type',path.endsWith('js')?'application/javascript':'text/html');res.end(body);
+const files=new URL('../../app/src/main/assets/peer/',import.meta.url);
+const server=createServer(async(req,res)=>{
+  const path=req.url.slice(1)||'index.html';
+  if(!['index.html','sharing.js','mqtt.min.js'].includes(path)) {res.writeHead(404).end();return;}
+  res.setHeader('Content-Type',path.endsWith('js')?'application/javascript':'text/html');
+  res.end(await readFile(new URL(path,files)));
 });
-await listen(server);
-const browser=await chromium.launch({executablePath:process.env.CHROME_BIN||'/usr/bin/google-chrome',headless:true,args:['--no-sandbox']});
+await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
+const browser=await chromium.launch({executablePath:'/usr/bin/google-chrome',headless:true});
 const code=randomBytes(16).toString('hex');
 try {
-  async function phone(host) {
+  async function phone() {
     const ctx=await browser.newContext(),p=await ctx.newPage();
-    await p.addInitScript(({code,host})=>{
-      window.received=[];window.sent=new Map();window.connected=false;
-      let input='';
-      window.AndroidSync={
-        ready:()=>window.start(code,host),connection:value=>window.connected=value,
-        problem:m=>console.warn(m),begin:()=>input='',append:part=>input+=part,finish:()=>window.received.push(input),
-        slice:(token,offset)=>(window.sent.get(token)||'').slice(offset,offset+24576),release:token=>window.sent.delete(token)
-      };
-      window.put=(token,value)=>{window.sent.set(token,value);window.transmit(token);};
-    },{code,host});
-    p.on('pageerror',err=>console.error('Browser error',err.message));
+    p.on('pageerror',err=>console.error(err.message));
+    p.on('console',m=>{if(m.type()==='error') console.log(m.text().split('?')[0].slice(0,130));});
+    await p.addInitScript(({code,id})=>{
+      window.id=id;window.messages=[];window.sent=new Map();let text='';
+      window.AndroidSync={ready:()=>window.start(code,id),connection:v=>window.up=v,problem:m=>console.error(m),
+        begin:()=>text='',append:s=>text+=s,finish:()=>window.messages.push(JSON.parse(text)),
+        slice:(t,i)=>(window.sent.get(t)||'').slice(i,i+24576),release:t=>window.sent.delete(t)};
+      window.send=(t,to)=>{window.sent.set(t,JSON.stringify({device:id,to,test:'Blåbær'.repeat(18000)}));window.transmit(t);};
+    },{code,id:randomUUID()});
     await p.goto('http://127.0.0.1:'+server.address().port);
+    await p.waitForFunction(()=>window.up,null,{timeout:60000});
     return p;
   }
-  const [a,b]=await Promise.all([phone(true),phone(false)]);
-  const wait={timeout:live?70000:35000};
-  await Promise.all([a,b].map(p=>p.waitForFunction(()=>window.connected,null,wait)));
-  const payload=JSON.stringify({item:'Blåbær',photo:'abc123'.repeat(35000)});
-  await a.evaluate(data=>window.put(1,data),payload);
-  await b.waitForFunction(()=>window.received.length===1,null,wait);
-  assert.equal(await b.evaluate(()=>window.received[0]),payload);
-  await b.evaluate(()=>window.put(2,'bekreftet'));
-  await a.waitForFunction(()=>window.received[0]==='bekreftet',null,wait);
-  console.log('PASS: encrypted WebRTC transfer and return receipt, '+(live?'public PeerServer':'local PeerServer'));
-} finally {
-  await browser.close();server.close();
-}
-process.exit(0);
+  const [a,b,c]=await Promise.all([phone(),phone(),phone()]);
+  await a.evaluate(()=>window.send(1,''));
+  for(const p of [b,c]) await p.waitForFunction(()=>window.messages[0]?.test==='Blåbær'.repeat(18000),null,{timeout:45000});
+  await a.close();
+  await b.evaluate(id=>window.send(2,id),await c.evaluate(()=>window.id));
+  await c.waitForFunction(()=>window.messages.length===2,null,{timeout:45000});
+  assert.equal(await c.evaluate(()=>window.messages[1].device),await b.evaluate(()=>window.id));
+  console.log('PASS: three clients, encrypted multi-part delivery and continued sharing after creator leaves');
+} finally {await browser.close();server.close();}
