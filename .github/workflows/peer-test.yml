@@ -20,3 +20,28 @@ jobs:
           node-version: '22'
       - run: npm install --no-save --ignore-scripts playwright-core@1.55.0
       - run: node .github/scripts/check-peer.mjs
+
+  room:
+    runs-on: ubuntu-latest
+    outputs:
+      code: ${{ steps.room.outputs.code }}
+    steps:
+      - id: room
+        run: echo "code=$(openssl rand -hex 16)" >> "$GITHUB_OUTPUT"
+  separate-machines:
+    needs: room
+    strategy:
+      matrix:
+        phone: [1, 2, 3]
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-save --ignore-scripts playwright-core@1.55.0
+      - run: node .github/scripts/check-peer.mjs
+        env:
+          REMOTE_PHONE: ${{ matrix.phone }}
+          TEST_ROOM: ${{ needs.room.outputs.code }}

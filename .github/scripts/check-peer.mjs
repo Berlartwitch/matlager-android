@@ -12,7 +12,7 @@ const server=createServer(async(req,res)=>{
 });
 await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
 const browser=await chromium.launch({executablePath:'/usr/bin/google-chrome',headless:true});
-const code=randomBytes(16).toString('hex');
+const code=process.env.TEST_ROOM || randomBytes(16).toString('hex');
 try {
   async function phone() {
     const ctx=await browser.newContext(),p=await ctx.newPage();
@@ -29,6 +29,26 @@ try {
     await p.waitForFunction(()=>window.up,null,{timeout:60000});
     return p;
   }
+  if (process.env.REMOTE_PHONE) {
+    const p=await phone();
+    const deadline=Date.now()+150000;
+    let complete=false;
+    for(let i=1;Date.now()<deadline;i++) {
+      await p.evaluate(i=>window.send(i,''),i);
+      await new Promise(resolve=>setTimeout(resolve,3000));
+      const count=await p.evaluate(()=>new Set(window.messages.filter(m=>m.test==='Blåbær'.repeat(18000)).map(m=>m.device)).size);
+      if(count>=2) {
+        for(let n=0;n<3;n++) {
+          await p.evaluate(i=>window.send(i,''),i+100+n);
+          await new Promise(resolve=>setTimeout(resolve,2000));
+        }
+        complete=true;
+        break;
+      }
+    }
+    assert.ok(complete,'Expected encrypted messages from two other runners');
+    console.log('PASS: received messages from both other machines through the public relay');
+  } else {
   const [a,b,c]=await Promise.all([phone(),phone(),phone()]);
   await a.evaluate(()=>window.send(1,''));
   for(const p of [b,c]) await p.waitForFunction(()=>window.messages[0]?.test==='Blåbær'.repeat(18000),null,{timeout:45000});
@@ -37,4 +57,5 @@ try {
   await c.waitForFunction(()=>window.messages.length===2,null,{timeout:45000});
   assert.equal(await c.evaluate(()=>window.messages[1].device),await b.evaluate(()=>window.id));
   console.log('PASS: three clients, encrypted multi-part delivery and continued sharing after creator leaves');
+  }
 } finally {await browser.close();server.close();}
