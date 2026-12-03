@@ -46,7 +46,8 @@ async function start(code,id) {
   key=await crypto.subtle.importKey('raw',await digest('key/'+code),{name:'AES-GCM'},false,['encrypt','decrypt']);
   setInterval(expire,15000);
   for(const url of ['wss://broker.emqx.io:8084/mqtt','wss://test.mosquitto.org:8081/mqtt']) {
-    const client=mqtt.connect(url,{clean:true,reconnectPeriod:7000,connectTimeout:10000,keepalive:30,
+    // Foreground WebView uses ordinary timers. Its CSP disallows blob workers.
+    const client=mqtt.connect(url,{timerVariant:'native',clean:true,reconnectPeriod:7000,connectTimeout:10000,keepalive:30,
       queueQoSZero:false,resubscribe:false,clientId:'ml'+hex(crypto.getRandomValues(new Uint8Array(10)))});
     client.on('error',()=>{});
     client.on('connect',()=>client.subscribe(topic,{qos:0},(error,granted)=>{

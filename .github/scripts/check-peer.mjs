@@ -19,6 +19,10 @@ try {
     p.on('pageerror',err=>console.error(err.message));
     p.on('console',m=>{if(m.type()==='error') console.log(m.text().split('?')[0].slice(0,130));});
     await p.addInitScript(({code,id})=>{
+      window.workerBlocked=false;
+      document.addEventListener('securitypolicyviolation',e=>{
+        if(e.effectiveDirective==='worker-src') window.workerBlocked=true;
+      });
       window.id=id;window.messages=[];window.sent=new Map();let text='';
       window.AndroidSync={ready:()=>window.start(code,id),connection:v=>window.up=v,problem:m=>console.error(m),
         begin:()=>text='',append:s=>text+=s,finish:()=>window.messages.push(JSON.parse(text)),
@@ -27,6 +31,7 @@ try {
     },{code,id:randomUUID()});
     await p.goto('http://127.0.0.1:'+server.address().port);
     await p.waitForFunction(()=>window.up,null,{timeout:60000});
+    assert.equal(await p.evaluate(()=>window.workerBlocked),false,'MQTT must work without a blob worker');
     return p;
   }
   if (process.env.REMOTE_PHONE) {
