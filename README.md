@@ -4,6 +4,8 @@ Android-prosjektet ligger i roten. iPhone- og iPad-versjonen ligger i [ios](ios/
 
 | Versjon | Kilde | Innhold |
 | --- | --- | --- |
+| 1.5 gruppebeta | [Android](https://github.com/Berlartwitch/matlager-android/tree/beta/1.5) | Flere telefoner deler lager over internett. |
+| 1.4 synkbeta | [Android](https://github.com/Berlartwitch/matlager-android/tree/beta/1.4) | Deling mellom to telefoner. |
 | 1.3 beta | [Prøvegren](https://github.com/Berlartwitch/matlager-android/tree/beta/1.3) | Automatisk navnesøk, sist brukte lagerplass, tastatur som lukkes ved ferdig dato og justerbare varsler. |
 | 1.2.0 | [Hovedgren](https://github.com/Berlartwitch/matlager-android/tree/main) | Automatisk datoformatering på Android og iOS. Tast `121229` for `12.12.29`. |
 | 1.1.0 | [Android](https://github.com/Berlartwitch/matlager-android/tree/v1.1.0) · [iOS](https://github.com/Berlartwitch/matlager-android/tree/v1.1.0-ios/ios) | Valgfri dato, kalender og registrering uten strekkode. |
@@ -17,11 +19,23 @@ Byggstatus for 1.2 vises i [GitHub Actions](https://github.com/Berlartwitch/matl
 
 ## Matlager Gruppe 1.5 for Android
 
-Installer samme gruppebeta på alle telefonene. Den har eget lager. Gjenopprett eventuelt en ZIP-sikkerhetskopi på én telefon før du deler. Under **Innstillinger → Del lager** oppretter én person en ny kode. De andre velger **Bruk en kode**. Alle med koden kan lese, endre og dele lageret videre. For å bytte kode må de som skal fortsette, forlate gruppen og bli med i en ny.
+1. Installer **Matlager Gruppe** på alle Android-telefonene. Den åpnes som en egen app ved siden av den gamle.
+2. Vil du ta med det gamle lageret, velg **Innstillinger → Lagre sikkerhetskopi** i den gamle appen. Bruk **Gjenopprett sikkerhetskopi** i gruppebetaen på én telefon. Behold sikkerhetskopien.
+3. På denne telefonen velger du **Innstillinger → Del lager → Opprett delingskode → Send kode**. Lag en ny kode selv om dere har brukt 1.4 før.
+4. De andre velger **Innstillinger → Del lager → Bruk en kode**, limer inn koden og trykker **Bli med i gruppen**. Varer som allerede ligger i gruppebetaen på telefonen, deles også.
+5. La appen stå åpen til den viser at dere er synkronisert. Prøv gjerne med én telefon på mobildata og en annen på Wi-Fi.
+
+**Hold koden privat.** Alle med koden kan lese, endre og dele lageret videre. For å bytte kode må de som skal fortsette, forlate gruppen og bli med i en ny. Tidligere medlemmer beholder kopien de allerede har fått.
 
 Telefoner med appen åpen utveksler endringer og bilder over internett. To medlemmer kan synke selv om den som opprettet gruppen er frakoblet. Hver telefon beholder sitt lager uten nett og kan sende oppdateringer videre senere. Varselvalg og angrehistorikk er lokale.
 
-Betaen sender AES-GCM-krypterte meldinger via offentlige MQTT-testtjenester hos EMQX og Eclipse Mosquitto. De kan se forbindelsesdata og trafikkmengde. Levering avhenger av at minst én tjeneste er tilgjengelig for begge telefonene samtidig. Appen ber om ny overføring ved manglende samsvar. Telefonene bekrefter mottak ved å sammenligne kontrollsummer etter lokal lagring. Samtidige uttak summeres. Ved to endringer av samme tekstfelt velges én verdi etter logisk klokke og enhets-ID.
+Betaen sender AES-GCM-krypterte meldinger via offentlige MQTT-testtjenester hos EMQX og Eclipse Mosquitto. De kan se forbindelsesdata og trafikkmengde. Levering avhenger av at minst én tjeneste er tilgjengelig for begge telefonene samtidig. Appen sammenligner lagrene når noe endres og omtrent hvert 20. sekund mens den er åpen og tilkoblet. Hvis noe mangler, prøver den igjen. Telefonene bekrefter mottak ved å sammenligne kontrollsummer etter lokal lagring. Samtidige uttak summeres. Ved to endringer av samme tekstfelt velges én verdi etter logisk klokke og enhets-ID.
+
+### Testet 3. desember 2026
+
+[Android-testen](https://github.com/Berlartwitch/matlager-android/actions/runs/47206964229) kjørte tre separate lagre i en Android 15-emulator. Alle mottok fire enheter og endte med tre etter ett uttak. En egen test dekker blant annet frakobling, bilder og ny sending. [Nettprøven](https://github.com/Berlartwitch/matlager-android/actions/runs/47206964186) brukte tre separate maskiner. Fysiske telefoner gjenstår å teste.
+
+Du finner APK-en i Android-kjøringen ovenfor under **Matlager-test-apk**. Pakk ut ZIP-filen. Bygget har en midlertidig testsignatur. Ta sikkerhetskopi før du bytter testbygg.
 
 ## Prøv 1.4 synkbeta på Android
 
