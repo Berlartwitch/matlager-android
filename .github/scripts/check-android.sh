@@ -24,7 +24,7 @@ adb shell wm dismiss-keyguard
 bash ./gradlew --no-daemon connectedDebugAndroidTest
 
 adb install -r app/build/outputs/apk/debug/app-debug.apk
-adb shell am start -W -n no.berlar.matlager.syncbeta/no.berlar.matlager.MainActivity
+adb shell am start -W -n no.berlar.matlager.groupbeta/no.berlar.matlager.MainActivity
 adb shell sleep 5
 adb shell screencap -p /sdcard/matlager-home.png
 adb pull /sdcard/matlager-home.png app/build/screenshots/matlager-home.png
@@ -36,7 +36,7 @@ for name in scanner add date; do
   adb shell test -s "/sdcard/matlager-$name.png"
 done
 
-# Exercise the packaged WebView bridge and Room on two isolated Android stores.
+# Exercise the packaged WebView bridge and Room on three isolated Android stores.
 bash ./gradlew --no-daemon connectedDebugAndroidTest \
   -Pandroid.testInstrumentationRunnerArguments.class=no.berlar.matlager.PeerInternetTest \
   -Pandroid.testInstrumentationRunnerArguments.matlagerLivePeer=true

@@ -1,9 +1,11 @@
 package no.berlar.matlager.sync
 
+import android.os.SystemClock
 import android.util.Base64
 import kotlinx.coroutines.flow.MutableStateFlow
 import no.berlar.matlager.MatlagerApplication
 import no.berlar.matlager.data.*
+import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
 import java.io.FileOutputStream
@@ -14,9 +16,11 @@ class StockSharing(private val repo: InventoryRepository, private val photos: Ph
     constructor(app: MatlagerApplication) : this(app.repository, app.photos, File(app.filesDir,"sync-checkpoints"))
     private val dao = repo.dao
     val sessions = dao.observeSync()
-    val status = MutableStateFlow("Venter på den andre telefonen")
+    val status = MutableStateFlow("Venter på andre i gruppen")
     private val photoHashes = mutableMapOf<String,String>()
-    private var requestedPhotos = emptySet<String>()
+    private data class Contact(val at: Long,val digest: String)
+    private val contacts = mutableMapOf<String,Contact>()
+    private val requestedPhotos = mutableMapOf<String,Set<String>>()
 
     companion object {
         private const val MAX_PACKET = 48 * 1024 * 1024
@@ -30,12 +34,13 @@ class StockSharing(private val repo: InventoryRepository, private val photos: Ph
         val code = cleanCode(raw)
         require(code.matches(Regex("[0-9a-f]{32}"))) { "Koden skal inneholde 32 tegn. Kopier hele koden." }
         require(dao.syncSession() == null) { "Avslutt eksisterende deling først." }
-        requestedPhotos = emptySet()
+        requestedPhotos.clear()
+        contacts.clear()
         dao.putSync(SyncSession(code = code, host = host))
         status.value = "Venter på den andre telefonen"
     }
 
-    suspend fun stop() = repo.write { dao.unlinkSync(); status.value = "Deling avsluttet" }
+    suspend fun stop() = repo.write { dao.unlinkSync(); contacts.clear(); requestedPhotos.clear(); status.value = "Deling avsluttet" }
 
     private fun putFile(file: File, bytes: ByteArray) {
         if (file.isFile) return
@@ -46,15 +51,6 @@ class StockSharing(private val repo: InventoryRepository, private val photos: Ph
             check(temp.renameTo(file) || file.isFile) { "Kunne ikke lagre synkdata." }
         } finally { temp.delete() }
     }
-
-    private fun remember(stock: Inventory): String {
-        val bytes = InventoryJson.encode(stock).toByteArray()
-        val key = hash(bytes)
-        putFile(File(folder,key), bytes)
-        return key
-    }
-
-    private fun load(key: String?) = if (key == null) Inventory() else InventoryJson.decode(File(folder,key).readText())
 
     private suspend fun current(): Inventory {
         val i = dao.snapshot()
@@ -68,40 +64,7 @@ class StockSharing(private val repo: InventoryRepository, private val photos: Ph
             }
             product.copy(imageFile = hashed)
         }
-        return StockMerge.shared(i.copy(products = p))
-    }
-
-    private fun envelope(type: String, s: SyncSession, n: Long = s.sequence) =
-        JSONObject().put("v",1).put("type",type).put("device",s.device).put("n",n)
-
-    private fun attach(message: JSONObject, stock: Inventory, known: Inventory): String {
-        val knownPhotos = known.products.mapNotNull { it.imageFile }.toSet()
-        val images = JSONObject()
-        var size = 0L
-        for (name in stock.products.mapNotNull { it.imageFile }.distinct().filterNot { it in knownPhotos }) {
-            val file = requireNotNull(photos.file(name))
-            if (size + file.length() > 2L * 1024 * 1024) continue
-            size += file.length()
-            images.put(name, Base64.encodeToString(file.readBytes(), Base64.NO_WRAP))
-        }
-        val result = message.put("stock",JSONObject(InventoryJson.encode(stock))).put("images",images).toString()
-        require(result.length <= MAX_PACKET) { "Oppdateringen er for stor." }
-        return result
-    }
-
-    private fun unpack(message: JSONObject): Inventory {
-        val stock = StockMerge.shared(InventoryJson.decode(message.getJSONObject("stock").toString()))
-        val images = message.getJSONObject("images")
-        for (name in stock.products.mapNotNull { it.imageFile }.distinct()) {
-            require(name.matches(Regex("[a-f0-9]{64}\\.jpg")))
-            val target = requireNotNull(photos.file(name))
-            if (target.isFile) continue
-            if (!images.has(name)) continue
-            val bytes = Base64.decode(images.getString(name),Base64.DEFAULT)
-            require(hash(bytes) + ".jpg" == name) { "Bildet kunne ikke bekreftes." }
-            putFile(target,bytes)
-        }
-        return stock
+        return GroupStock.shared(i.copy(products = p))
     }
 
     private suspend fun replace(old: Inventory, next: Inventory) {
@@ -113,143 +76,125 @@ class StockSharing(private val repo: InventoryRepository, private val photos: Ph
         next.seenBatchIds.forEach { dao.markSeen(SeenBatch(it)) }
     }
 
-    /** The stock and its send/receive cursor commit together. Reply bytes only leave after commit. */
-    suspend fun exchange(code: String, input: String?, heartbeat: Boolean = false): List<String> = repo.write {
-        val s = dao.syncSession()?.takeIf { it.code == code } ?: return@write emptyList()
-        val msg = input?.let { JSONObject(it) }
-        if (msg != null) {
-            require(msg.getInt("v") == 1 && msg.getString("device").matches(Regex("[0-9a-f-]{36}")))
-            if (s.partner != null && s.partner != msg.getString("device")) {
-                status.value = "Koden er allerede knyttet til en annen telefon"
-                return@write emptyList()
-            }
+    private fun readState(key: String?): GroupStock {
+        if (key == null) return GroupStock()
+        val file = File(folder,key)
+        return GroupStock.decode(JSONArray(file.readText()))
+    }
+
+    private suspend fun saveState(session: SyncSession, state: GroupStock): String {
+        val bytes = state.encode().toString().toByteArray()
+        require(bytes.size < MAX_PACKET - 1024) { "Lageret er for stort for gruppesynk." }
+        val digest = hash(bytes)
+        if (digest != session.base) {
+            putFile(File(folder,digest),bytes)
+            dao.putSync(session.copy(base = digest))
         }
-        val base = load(s.base)
-        val local = current()
-        val n = msg?.getLong("n") ?: s.sequence
-        val type = msg?.getString("type")
-        if (type == "need") {
-            val names = requireNotNull(msg).getJSONArray("names")
-            require(names.length() in 1..12)
-            val allowed = (local.products + base.products + load(s.flight).products).mapNotNull { it.imageFile }.toSet()
-            val files = JSONObject()
-            var size = 0L
-            for (i in 0 until names.length()) {
-                val name = names.getString(i)
-                require(name in allowed)
-                val file = requireNotNull(photos.file(name))
-                if (i > 0 && size + file.length() > 2L * 1024 * 1024) break
-                require(file.length() <= 24L * 1024 * 1024) { "Bildet er for stort for synk." }
-                size += file.length()
-                files.put(name,Base64.encodeToString(file.readBytes(),Base64.NO_WRAP))
-            }
-            return@write listOf(envelope("photos",s,n).put("files",files).toString())
+        return digest
+    }
+
+    private fun pictureFiles(stock: Inventory) = stock.products.mapNotNull { it.imageFile }.toSet().also { names ->
+        require(names.all { it.matches(Regex("[0-9a-f]{64}\\.jpg")) })
+    }
+
+    private fun sendPhotos(request: JSONObject, allowed: Set<String>): JSONObject {
+        val names = request.getJSONArray("names")
+        require(names.length() in 1..12)
+        val files = JSONObject()
+        var size = 0L
+        for (i in 0 until names.length()) {
+            val name = names.getString(i)
+            require(name in allowed)
+            val file = requireNotNull(photos.file(name))
+            if (i > 0 && size + file.length() > 2L * 1024 * 1024) break
+            require(file.length() <= 24L * 1024 * 1024) { "Bildet er for stort for synk." }
+            size += file.length()
+            files.put(name,Base64.encodeToString(file.readBytes(),Base64.NO_WRAP))
         }
-        if (type == "photos") {
-            val receivedPhotos = requireNotNull(msg).getJSONObject("files")
-            require(receivedPhotos.length() in 1..12)
-            receivedPhotos.keys().forEach { name ->
-                if (name !in requestedPhotos) return@forEach
-                require(name.matches(Regex("[a-f0-9]{64}\\.jpg")))
-                val bytes = Base64.decode(receivedPhotos.getString(name),Base64.DEFAULT)
-                require(hash(bytes) + ".jpg" == name)
-                putFile(requireNotNull(photos.file(name)),bytes)
-            }
-            return@write if (s.host) listOf(envelope("wake",s).toString()) else listOf(push(s,local,base))
-        }
-        fun missing(stock: Inventory): String? {
-            val missingNames = stock.products.mapNotNull { it.imageFile }.distinct()
-                .filter { photos.file(it)?.isFile != true }.take(12)
-            requestedPhotos = missingNames.toSet()
-            return if (missingNames.isEmpty()) null else envelope("need",s,n)
-                .put("names",org.json.JSONArray(missingNames)).toString()
-        }
-        if (s.host) {
-            when (type) {
-                "push" -> {
-                    if (n < s.sequence || n <= 0) return@write emptyList()
-                    val parent = requireNotNull(msg).getLong("parent")
-                    if (parent !in 0 until n) return@write emptyList()
-                    if (n > s.sequence && parent != s.sequence && (parent != s.acknowledged || s.flight == null))
-                        return@write emptyList()
-                    val guest = unpack(requireNotNull(msg))
-                    missing(guest)?.let { return@write listOf(it) }
-                    val result = when {
-                        n == s.sequence -> base
-                        parent == s.sequence -> StockMerge.merge(base,local,guest)
-                        // An ACK was lost. Only apply the difference since the sender's last applied proposal.
-                        else -> StockMerge.merge(load(s.flight),local,guest)
-                    }
-                    if (n != s.sequence) {
-                        replace(local,result)
-                        dao.putSync(s.copy(sequence = n, acknowledged = parent, base = remember(result), flight = remember(guest),
-                            partner = msg.getString("device"), confirmed = false))
-                    }
-                    status.value = "Venter på mottaksbekreftelse"
-                    listOf(attach(envelope("reply",s,n),result,guest))
-                }
-                "ack" -> {
-                    if (n == s.sequence && !s.confirmed) dao.putSync(s.copy(confirmed = true))
-                    if (local == base && n == s.sequence) {
-                        status.value = "Synkronisert"; emptyList()
-                    } else listOf(envelope("wake",s).toString())
-                }
-                "hello", null -> {
-                    if (local != base || !s.confirmed || s.partner == null || n != s.sequence) {
-                        status.value = "Venter på mottaksbekreftelse"
-                        listOf(envelope("wake",s).toString())
-                    } else {
-                        status.value = "Synkronisert"
-                        emptyList()
-                    }
-                }
-                else -> emptyList()
-            }
-        } else {
-            when (type) {
-                "reply" -> {
-                    if (n != s.sequence) return@write emptyList()
-                    val out = mutableListOf<String>()
-                    if (s.flight != null) {
-                        val reply = unpack(requireNotNull(msg))
-                        missing(reply)?.let { return@write listOf(it) }
-                        val sent = load(s.flight)
-                        val merged = StockMerge.merge(sent,reply,local)
-                        replace(local,merged)
-                        val saved = s.copy(acknowledged = n, base = remember(reply), flight = null, partner = msg.getString("device"), confirmed = true)
-                        dao.putSync(saved)
-                        out.add(envelope("ack",saved).toString())
-                        if (merged != reply) out.add(push(saved,merged,reply))
-                        else status.value = "Synkronisert"
-                    } else out.add(envelope("ack",s).toString())
-                    out
-                }
-                "wake", null -> {
-                    if (s.flight != null || local != base || type == "wake" || s.base == null)
-                        listOf(push(s,local,base))
-                    else if (heartbeat) {
-                        // Re-ACK on reconnect even if the final receipt was lost.
-                        listOf(envelope("ack",s).toString(), envelope("hello",s).toString())
-                    } else emptyList()
-                }
-                else -> emptyList()
-            }
+        return files
+    }
+
+    private fun receivePhotos(sender: String, files: JSONObject) {
+        val wanted = requestedPhotos[sender] ?: return
+        require(files.length() in 1..12)
+        for (name in files.keys()) {
+            if (name !in wanted) continue
+            val bytes = Base64.decode(files.getString(name),Base64.DEFAULT)
+            require(hash(bytes) + ".jpg" == name)
+            putFile(requireNotNull(photos.file(name)),bytes)
         }
     }
 
-    private suspend fun push(s: SyncSession, local: Inventory, base: Inventory): String {
-        // A newer proposal includes every unacknowledged change since the same parent.
-        val key = remember(local)
-        val seq = if (key == s.flight) s.sequence else s.sequence + 1
-        val packet = attach(envelope("push",s,seq).put("parent",s.acknowledged),local,base)
-        if (key != s.flight) dao.putSync(s.copy(sequence = seq, flight = key, confirmed = false))
-        status.value = "Venter på mottaksbekreftelse"
-        return packet
+    // Each digest acknowledges the complete saved state. A missed message is retried
+    // on the next announcement, including any newer edits. Any member can forward it.
+    suspend fun exchange(code: String, input: String?): List<String> = repo.write {
+        val session = dao.syncSession()?.takeIf { it.code == code } ?: return@write emptyList()
+        val message = input?.let { JSONObject(it) }
+        val sender = message?.getString("device").orEmpty()
+        if (message != null) {
+            require(message.getInt("v") == 2 && sender.matches(Regex("[0-9a-f-]{36}")))
+            val target = message.optString("to")
+            if (sender == session.device || (target.isNotEmpty() && target != session.device)) return@write emptyList()
+        }
+        val state = readState(session.base)
+        val local = current()
+        state.record(state.inventory(),local,session.device)
+        var digest = saveState(session,state)
+        val out = mutableListOf<String>()
+        fun packet(type: String, to: String = sender) = JSONObject().put("v",2).put("type",type)
+            .put("device",session.device).put("to",to).put("digest",digest)
+        fun sendStock() { out.add(packet("stock").put("rows",state.encode()).toString()) }
+        val now = SystemClock.elapsedRealtime()
+        contacts.entries.removeAll { now - it.value.at > 65000L }
+        if (message == null) {
+            out.add(packet("hello","").toString())
+        } else {
+            val remote = message.getString("digest")
+            require(remote.matches(Regex("[0-9a-f]{64}")))
+            contacts[sender] = Contact(now,remote)
+            when (message.getString("type")) {
+                "hello" -> if (remote == digest) out.add(packet("ack").toString()) else sendStock()
+                "ack" -> if (remote != digest) sendStock()
+                "request" -> sendStock()
+                "need" -> out.add(packet("photos").put("files",sendPhotos(message,pictureFiles(local))).toString())
+                "photos" -> {
+                    receivePhotos(sender,message.getJSONObject("files"))
+                    out.add(packet("request").toString())
+                }
+                "stock" -> {
+                    val other = GroupStock.decode(message.getJSONArray("rows"))
+                    require(hash(other.encode().toString().toByteArray()) == remote)
+                    state.merge(other)
+                    val merged = state.inventory()
+                    val missing = pictureFiles(merged).filter { photos.file(it)?.isFile != true }.take(12)
+                    if (missing.isNotEmpty()) {
+                        requestedPhotos[sender] = missing.toSet()
+                        out.add(packet("need").put("names",JSONArray(missing)).toString())
+                    } else {
+                        requestedPhotos.remove(sender)
+                        val previous = digest
+                        replace(local,merged)
+                        digest = saveState(session,state)
+                        if (digest == remote) out.add(packet("ack").toString()) else sendStock()
+                        if (digest != previous) out.add(packet("hello","").toString())
+                    }
+                }
+            }
+        }
+        val count = contacts.size
+        val confirmed = contacts.values.count { it.digest == digest }
+        status.value = when {
+            count == 0 -> "Tilkoblet nettet. Venter på andre i gruppen."
+            requestedPhotos.keys.any { it in contacts } -> "Henter bilder …"
+            confirmed < count -> "Synkroniserer med gruppen · $confirmed av $count har bekreftet"
+            count == 1 -> "Synkronisert med 1 annen telefon"
+            else -> "Synkronisert med $count andre telefoner"
+        }
+        out
     }
 
     suspend fun prune() = repo.write {
-        val session = dao.syncSession()
-        val keep = setOfNotNull(session?.base, session?.flight)
-        folder.listFiles()?.filterNot { it.name in keep }?.forEach { it.delete() }
+        val active = dao.syncSession()?.base
+        folder.listFiles()?.filterNot { it.name == active }?.forEach { it.delete() }
     }
 }

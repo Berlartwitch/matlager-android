@@ -1,86 +1,150 @@
 package no.berlar.matlager.sync
 
 import no.berlar.matlager.data.*
+import org.json.JSONArray
+import org.json.JSONObject
 
-/** Resolve two copies against their last acknowledged common stock. Host wins same-field metadata conflicts. */
-object StockMerge {
-    fun shared(i: Inventory) = Inventory(
-        i.areas.sortedBy { it.id }, i.locations.sortedBy { it.id }, i.products.sortedBy { it.id },
-        i.batches.sortedBy { it.id }, seenBatchIds = i.seenBatchIds.distinct().sorted()
-    )
+/**
+ * Every phone can pass changes on. Each field carries a logical clock and device ID.
+ * Quantity adjustments are cumulative per device so retries and forwarding are idempotent.
+ */
+internal class GroupStock {
+    private data class Cell(val time: Long, val device: String, val value: Any)
+    private val cells = sortedMapOf<String,Cell>()
+    private var clock = 0L
 
-    private fun <T> field(base: T?, host: T, guest: T): T = if (host == base) guest else host
+    companion object {
+        private val tables = listOf("areas","locations","products","batches")
+        private val idPattern = Regex("[a-zA-Z0-9_-]{1,100}")
 
-    private fun <T> rows(base: Map<String,T>, host: Map<String,T>, guest: Map<String,T>,
-                         combine: (T?, T, T) -> T): Map<String,T> =
-        (base.keys + host.keys + guest.keys).mapNotNull { id ->
-            val b = base[id]; val h = host[id]; val g = guest[id]
-            val value = when {
-                h != null && g != null -> combine(b, h, g)
-                h != null && h != b -> h
-                g != null && g != b -> g
-                else -> null
-            }
-            value?.let { id to it }
-        }.toMap()
-
-    fun merge(base: Inventory, host: Inventory, guest: Inventory): Inventory {
-        if (guest == base) return host
-        if (host == base) return guest
-        val sources = listOf(host, guest, base)
-        val areas = rows(base.areas.associateBy { it.id }, host.areas.associateBy { it.id }, guest.areas.associateBy { it.id }) { b,h,g ->
-            h.copy(name = field(b?.name, h.name, g.name))
-        }.toMutableMap()
-        val shelves = rows(base.locations.associateBy { it.id }, host.locations.associateBy { it.id }, guest.locations.associateBy { it.id }) { b,h,g ->
-            h.copy(name = field(b?.name, h.name, g.name), areaId = field(b?.areaId, h.areaId, g.areaId))
-        }.toMutableMap()
-        val products = rows(base.products.associateBy { it.id }, host.products.associateBy { it.id }, guest.products.associateBy { it.id }) { b,h,g ->
-            h.copy(name = field(b?.name,h.name,g.name), imageFile = field(b?.imageFile,h.imageFile,g.imageFile),
-                preferredLocationId = field(b?.preferredLocationId,h.preferredLocationId,g.preferredLocationId),
-                defaultDateKind = field(b?.defaultDateKind,h.defaultDateKind,g.defaultDateKind))
-        }.toMutableMap()
-        val bs = base.batches.associateBy { it.id }; val hs = host.batches.associateBy { it.id }; val gs = guest.batches.associateBy { it.id }
-        val seenHost = host.seenBatchIds.toSet(); val seenGuest = guest.seenBatchIds.toSet()
-        val batches = (bs.keys + hs.keys + gs.keys).mapNotNull { id ->
-            val b = bs[id]; val h = hs[id]; val g = gs[id]
-            val template = h ?: g ?: return@mapNotNull null
-            val qty = if (b == null) {
-                if ((h == null && id in seenHost) || (g == null && id in seenGuest)) 0 else template.quantity
-            } else (h?.quantity ?: 0) + (g?.quantity ?: 0) - b.quantity
-            require(qty <= StockRules.MAX_QUANTITY) { "Antallet etter synk overstiger grensen. Juster varegruppen og prøv igjen." }
-            if (qty <= 0) null else if (h == null || g == null) template.copy(quantity = qty)
-            else h.copy(quantity = qty, dateKind = field(b?.dateKind,h.dateKind,g.dateKind),
-                dateEpochDay = field(b?.dateEpochDay,h.dateEpochDay,g.dateEpochDay),
-                locationId = field(b?.locationId,h.locationId,g.locationId), notes = field(b?.notes,h.notes,g.notes))
-        }
-        // A concurrent deletion must never orphan a newly registered batch.
-        for (batch in batches) {
-            products.getOrPut(batch.productId) { sources.firstNotNullOf { i -> i.products.find { it.id == batch.productId } } }
-            shelves.getOrPut(batch.locationId) { sources.firstNotNullOf { i -> i.locations.find { it.id == batch.locationId } } }
-        }
-        for (shelf in shelves.values) areas.getOrPut(shelf.areaId) { sources.firstNotNullOf { i -> i.areas.find { it.id == shelf.areaId } } }
-        // Two phones can independently create the same shelf or scan the same new barcode.
-        val areaAliases = aliases(areas.values, { it.id }, { it.name.lowercase() })
-        val normalizedShelves = shelves.values.map { it.copy(areaId = areaAliases.getValue(it.areaId)) }
-        val shelfAliases = aliases(normalizedShelves, { it.id }, { it.areaId to it.name.lowercase() })
-        val productAliases = aliases(products.values, { it.id }, { if (it.barcode == null) "id:" + it.id else "code:" + it.barcode })
-        val merged = Inventory(
-            areas.values.filter { it.id == areaAliases[it.id] },
-            normalizedShelves.filter { it.id == shelfAliases[it.id] },
-            products.values.filter { it.id == productAliases[it.id] }.map { it.copy(preferredLocationId = shelfAliases[it.preferredLocationId]) },
-            batches.map { it.copy(productId = productAliases.getValue(it.productId), locationId = shelfAliases.getValue(it.locationId)) },
-            seenBatchIds = (seenHost + seenGuest + batches.map { it.id }).toList()
+        fun shared(i: Inventory) = Inventory(
+            i.areas.sortedBy { it.id }, i.locations.sortedBy { it.id }, i.products.sortedBy { it.id },
+            i.batches.sortedBy { it.id }, seenBatchIds = i.seenBatchIds.distinct().sorted()
         )
-        InventoryJson.validate(merged)
-        return shared(merged)
+
+        fun decode(rows: JSONArray): GroupStock = GroupStock().apply {
+            for (i in 0 until rows.length()) {
+                val row = rows.getJSONArray(i)
+                val key = row.getString(0)
+                val parts = key.split('/')
+                require(parts.size == 3 && parts[0] in tables && idPattern.matches(parts[1]) && idPattern.matches(parts[2]))
+                val time = row.getLong(1)
+                val device = row.getString(2)
+                val value = row.get(3)
+                require(time in 1 until Long.MAX_VALUE && idPattern.matches(device))
+                require(value == JSONObject.NULL || value is String || value is Boolean || value is Int || value is Long)
+                require(!cells.containsKey(key))
+                cells[key] = Cell(time,device,value)
+                clock = maxOf(clock,time)
+            }
+        }
     }
 
-    private fun <T,K> aliases(items: Collection<T>, id: (T) -> String, key: (T) -> K): Map<String,String> {
-        val aliases = mutableMapOf<String,String>()
-        for (group in items.groupBy(key).values) {
-            val canonical = group.minOf(id)
-            group.forEach { aliases[id(it)] = canonical }
+    fun encode() = JSONArray().also { result ->
+        for ((key,c) in cells) result.put(JSONArray().put(key).put(c.time).put(c.device).put(c.value))
+    }
+
+    fun merge(other: GroupStock) {
+        for ((key,incoming) in other.cells) {
+            val here = cells[key]
+            if (here == null || incoming.time > here.time || (incoming.time == here.time && incoming.device > here.device))
+                cells[key] = incoming
         }
-        return aliases
+        clock = maxOf(clock,other.clock)
+    }
+
+    private fun rows(i: Inventory): Map<String,JSONObject> {
+        val json = JSONObject(InventoryJson.encode(i))
+        return buildMap {
+            for (table in tables) {
+                val list = json.getJSONArray(table)
+                for (index in 0 until list.length()) {
+                    val row = list.getJSONObject(index)
+                    put(table + "/" + row.getString("id"),row)
+                }
+            }
+        }
+    }
+
+    fun record(before: Inventory, after: Inventory, device: String) {
+        if (before == after) return
+        val previous = rows(before)
+        val next = rows(after)
+        val time = ++clock
+        fun write(key: String, value: Any) { cells[key] = Cell(time,device,value) }
+        for (id in previous.keys + next.keys) {
+            val old = previous[id]
+            val row = next[id]
+            val batch = id.startsWith("batches/")
+            if (!batch && (old == null || row == null)) write(id + "/active",row != null)
+            if (row != null) for (field in row.keys()) {
+                if (field == "id" || field == "quantity") continue
+                if (old == null || old.opt(field) != row.get(field)) write(id + "/" + field,row.get(field))
+            }
+            if (batch) {
+                val target = row?.getLong("quantity") ?: 0L
+                val seed = id + "/initial"
+                if (!cells.containsKey(seed)) write(seed,target)
+                else if (target != old?.optLong("quantity")) {
+                    val deltaKey = id + "/delta_" + device
+                    val prior = (cells[deltaKey]?.value as? Number)?.toLong() ?: 0L
+                    val delta = target - if (old == null) quantity(id) else old.getLong("quantity")
+                    write(deltaKey,prior + delta)
+                }
+            }
+        }
+        // Preserve consumed IDs when a phone starts from a backup with no remaining stock.
+        for (id in after.seenBatchIds) {
+            val key = "batches/" + id + "/initial"
+            if (!cells.containsKey(key)) write(key,0L)
+        }
+    }
+
+    private fun quantity(key: String): Long {
+        val prefix = key + "/"
+        return cells.subMap(prefix,prefix + "\uffff").entries.sumOf { (name,cell) ->
+            if (name == prefix + "initial" || name.startsWith(prefix + "delta_")) (cell.value as Number).toLong() else 0L
+        }
+    }
+
+    /** Resolve duplicate barcodes and shelf names by stable IDs, keeping all their batches. */
+    fun inventory(): Inventory {
+        val groups = tables.associateWith { sortedMapOf<String,JSONObject>() }
+        for ((key,cell) in cells) {
+            val (table,id,field) = key.split('/')
+            val row = groups.getValue(table).getOrPut(id) { JSONObject().put("id",id) }
+            if (!field.startsWith("delta_") && field != "initial") row.put(field,cell.value)
+        }
+        val allBatches = groups.getValue("batches")
+        val batches = allBatches.mapNotNull { (id,row) ->
+            val count = quantity("batches/" + id)
+            require(count <= StockRules.MAX_QUANTITY) { "For høyt antall i en delt varegruppe." }
+            if (count > 0) row.put("quantity",count) else null
+        }
+        fun active(table: String, required: Set<String>) = groups.getValue(table).filter { (id,row) ->
+            id in required || row.optBoolean("active")
+        }
+        val products = active("products",batches.map { it.getString("productId") }.toSet())
+        val shelves = active("locations",batches.map { it.getString("locationId") }.toSet())
+        val areas = active("areas",shelves.values.map { it.getString("areaId") }.toSet())
+        fun <K> aliases(rows: Map<String,JSONObject>, key: (JSONObject) -> K): Map<String,String> {
+            val first = mutableMapOf<K,String>()
+            return rows.mapValues { (id,row) -> first.getOrPut(key(row)) { id } }
+        }
+        val areaIds = aliases(areas) { it.getString("name").lowercase() }
+        shelves.values.forEach { it.put("areaId",areaIds.getValue(it.getString("areaId"))) }
+        val shelfIds = aliases(shelves) { it.getString("areaId") to it.getString("name").lowercase() }
+        val productIds = aliases(products) { if (it.isNull("barcode")) "id:" + it.getString("id") else "code:" + it.getString("barcode") }
+        products.values.forEach { it.put("preferredLocationId",shelfIds[it.optString("preferredLocationId")] ?: JSONObject.NULL) }
+        for (row in batches) {
+            row.put("productId",productIds.getValue(row.getString("productId")))
+            row.put("locationId",shelfIds.getValue(row.getString("locationId")))
+        }
+        fun unique(rows: Map<String,JSONObject>, ids: Map<String,String>) = JSONArray(rows.filterKeys { ids[it] == it }.values)
+        val json = JSONObject(InventoryJson.encode(Inventory()))
+            .put("areas",unique(areas,areaIds)).put("locations",unique(shelves,shelfIds))
+            .put("products",unique(products,productIds)).put("batches",JSONArray(batches))
+            .put("seenBatchIds",JSONArray(allBatches.keys))
+        return shared(InventoryJson.decode(json.toString()))
     }
 }

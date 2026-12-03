@@ -1,6 +1,7 @@
 package no.berlar.matlager
 
 import android.content.Context
+import android.content.ContextWrapper
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -15,84 +16,56 @@ import java.io.File
 
 @RunWith(AndroidJUnit4::class)
 class SharingIntegrationTest {
-    @Test fun largePhotoIsAcknowledgedOnlyAfterItIsStored() = runBlocking<Unit> {
+    @Test fun offlineMembersForwardPhotosAndWithdrawalsWithoutTheCreator() = runBlocking<Unit> {
         val ctx = ApplicationProvider.getApplicationContext<Context>()
         val root = File(ctx.cacheDir,newId())
-        fun photosFor(name: String) = PhotoStore(object : android.content.ContextWrapper(ctx) {
-            override fun getFilesDir() = File(root,name)
-        })
-        val dbA = Room.inMemoryDatabaseBuilder(ctx,MatlagerDatabase::class.java).build()
-        val dbB = Room.inMemoryDatabaseBuilder(ctx,MatlagerDatabase::class.java).build()
+        val databases = List(3) { Room.inMemoryDatabaseBuilder(ctx,MatlagerDatabase::class.java).build() }
+        val repos = databases.map { InventoryRepository(it) }
+        val stores = List(3) { index -> PhotoStore(object : ContextWrapper(ctx) {
+            override fun getFilesDir() = File(root,"images-" + index)
+        }) }
+        fun client(i: Int) = StockSharing(repos[i],stores[i],File(root,"state-" + i))
+        val clients = MutableList(3) { client(it) }
+        val code = StockSharing.newCode()
+        suspend fun sync(a: Int,b: Int) {
+            val queue = ArrayDeque<Pair<Int,String>>()
+            clients[a].exchange(code,null).forEach { queue.add(b to it) }
+            var count = 0
+            while (queue.isNotEmpty()) {
+                check(++count < 60) { "Meldinger gikk i løkke" }
+                val (to,text) = queue.removeFirst()
+                val from = if (to == a) b else a
+                clients[to].exchange(code,text).forEach { queue.add(from to it) }
+            }
+        }
         try {
-            val a = InventoryRepository(dbA); val b = InventoryRepository(dbB)
-            val imagesA = photosFor("A"); val imagesB = photosFor("B")
-            val owner = StockSharing(a,imagesA,File(root,"ca")); val guest = StockSharing(b,imagesB,File(root,"cb"))
-            val bytes = ByteArray(2 * 1024 * 1024 + 16) { (it % 251).toByte() }
-            requireNotNull(imagesA.file("sample.jpg")).writeBytes(bytes)
-            val shelf = a.quickLocation("Bod","A")
-            a.saveProductAndBatch(null,"Bilde", "sample.jpg",DateKind.BEST_BEFORE,shelf,null,1,"")
-            val code = StockSharing.newCode()
-            owner.start(code,true); guest.start(code,false)
-            val first = guest.exchange(code,null,true).single()
-            val reply = owner.exchange(code,first).single()
-            val need = guest.exchange(code,reply).single()
-            assertEquals("need",JSONObject(need).getString("type"))
-            assertTrue(b.dao.products().isEmpty())
-            val parts = owner.exchange(code,need).single()
-            val retry = guest.exchange(code,parts).single()
-            val ack = guest.exchange(code,owner.exchange(code,retry).single()).single()
-            owner.exchange(code,ack)
-            val saved = requireNotNull(imagesB.file(b.dao.products().single().imageFile))
-            assertArrayEquals(bytes,saved.readBytes())
-            assertTrue(a.dao.syncSession()!!.confirmed)
-        } finally { dbA.close(); dbB.close(); root.deleteRecursively() }
-    }
-
-    @Test fun lostAckRestartAndConcurrentWithdrawalsConvergeOnce() = runBlocking<Unit> {
-        val ctx = ApplicationProvider.getApplicationContext<Context>()
-        val first = Room.inMemoryDatabaseBuilder(ctx,MatlagerDatabase::class.java).build()
-        val second = Room.inMemoryDatabaseBuilder(ctx,MatlagerDatabase::class.java).build()
-        val root = File(ctx.cacheDir,newId())
-        try {
-            val a = InventoryRepository(first); val b = InventoryRepository(second)
-            val owner = StockSharing(a,PhotoStore(ctx),File(root,"owner"))
-            fun guest() = StockSharing(b,PhotoStore(ctx),File(root,"guest"))
-            val code = StockSharing.newCode()
-            val shelf = a.quickLocation("Bod","Hylle 1")
-            val product = a.saveProductAndBatch("0700000000001","Ris",null,DateKind.BEST_BEFORE,shelf,null,10,"")
-            owner.start(code,true); guest().start(code,false)
-            // Drop the first proposal entirely, then add a second offline change.
-            guest().exchange(code,null,true)
-            b.quickLocation("Kjeller","Hylle 2")
-            val push = guest().exchange(code,null,true).single()
-            val reply = owner.exchange(code,push).single()
-            // Drop the reply. A recreated client must retry the same proposal.
-            assertEquals(JSONObject(push).getLong("n"),JSONObject(guest().exchange(code,null,true).single()).getLong("n"))
-            val again = owner.exchange(code,push).single()
-            val ack = guest().exchange(code,again).single()
-            assertEquals("ack",JSONObject(ack).getString("type"))
-            assertEquals(10L,b.dao.snapshot().total(product))
-            guest().exchange(code,reply)
-            owner.exchange(code,ack)
-            a.withdraw(product,2); b.withdraw(product,3)
-            val pending = guest().exchange(code,null).single()
-            val result = owner.exchange(code,pending).single()
-            // More stock is added while the receipt for the withdrawal is missing.
-            b.saveProductAndBatch("0700000000001","Ris",null,DateKind.BEST_BEFORE,shelf,null,4,"")
-            val retry = guest().exchange(code,null).single()
-            assertTrue(JSONObject(retry).getLong("n") > JSONObject(pending).getLong("n"))
-            assertEquals(JSONObject(pending).getLong("parent"),JSONObject(retry).getLong("parent"))
-            assertTrue(guest().exchange(code,result).isEmpty())
-            val latest = owner.exchange(code,retry).single()
-            assertEquals(9L,a.dao.snapshot().total(product))
-            val finalAck = guest().exchange(code,owner.exchange(code,retry).single()).single()
-            assertEquals(JSONObject(latest).getLong("n"),JSONObject(finalAck).getLong("n"))
-            owner.exchange(code,finalAck)
-            guest().exchange(code,result)
-            assertEquals(9L,a.dao.snapshot().total(product))
-            assertEquals(9L,b.dao.snapshot().total(product))
+            val a = repos[0]; val b = repos[1]; val c = repos[2]
+            val shelf = a.quickLocation("Bod","Hylle")
+            val bytes = ByteArray(2100000) { (it % 251).toByte() }
+            requireNotNull(stores[0].file("test.jpg")).writeBytes(bytes)
+            val item = a.saveProductAndBatch("0700000000001","Ris","test.jpg",DateKind.BEST_BEFORE,shelf,null,10,"")
+            clients.forEachIndexed { i,client -> client.start(code,i==0) }
+            sync(0,1)
+            sync(1,2)
+            assertArrayEquals(bytes,requireNotNull(stores[2].file(c.dao.product(item)!!.imageFile)).readBytes())
+            b.withdraw(item,2); c.withdraw(item,3)
+            // Simulate a missing receipt, another offline edit and a restart.
+            val hello = clients[2].exchange(code,null).single()
+            val lost = clients[1].exchange(code,hello).first { JSONObject(it).getString("type") == "stock" }
+            clients[2].exchange(code,lost)
+            clients[2].exchange(code,lost)
+            clients[1] = client(1)
+            b.saveProductAndBatch("0700000000001","Ris",b.dao.product(item)!!.imageFile,DateKind.BEST_BEFORE,shelf,null,4,"")
+            sync(1,2); sync(2,0); sync(0,1)
+            for (repo in repos) assertEquals(9L,repo.dao.snapshot().total(item))
             assertEquals(a.dao.batches(),b.dao.batches())
-            assertTrue(a.dao.syncSession()!!.confirmed)
-        } finally { first.close(); second.close(); root.deleteRecursively() }
+            c.removeBatch(c.dao.batches().first().id)
+            sync(2,1); sync(1,0)
+            clients[0].exchange(code,lost)
+            assertEquals(c.dao.batches(),a.dao.batches())
+            clients.forEach { it.prune() }
+            sync(0,2)
+            assertEquals(c.dao.batches(),a.dao.batches())
+        } finally { databases.forEach { it.close() }; root.deleteRecursively() }
     }
 }

@@ -41,7 +41,7 @@ internal class PeerLink(context: Context, private val session: SyncSession, priv
     private val origin = "https://appassets.androidplatform.net"
     val web = WebView(context)
     private val events = Channel<String>(16)
-    private val signals = Channel<Boolean>(Channel.CONFLATED)
+    private val signals = Channel<Unit>(Channel.CONFLATED)
     @Volatile private var connected = false
     @Volatile private var closed = false
     private val outgoing = ConcurrentHashMap<Int,String>()
@@ -50,7 +50,7 @@ internal class PeerLink(context: Context, private val session: SyncSession, priv
     private var expected = 0
 
     init {
-        sharing.status.value = "Venter på den andre telefonen"
+        sharing.status.value = "Venter på nett. Endringer lagres lokalt."
         web.settings.apply {
             javaScriptEnabled = true
             allowFileAccess = false
@@ -64,10 +64,9 @@ internal class PeerLink(context: Context, private val session: SyncSession, priv
                 val u = request.url
                 if (u.scheme == "https" && u.host == "appassets.androidplatform.net") {
                     val path = u.path.orEmpty().removePrefix("/")
-                    if (path in listOf("index.html","peerjs.min.js","sharing.js"))
+                    if (path in listOf("index.html","mqtt.min.js","sharing.js"))
                         return WebResourceResponse(if (path.endsWith(".js")) "application/javascript" else "text/html","UTF-8",context.assets.open("peer/" + path))
                 }
-                if (u.scheme == "https" && u.host?.endsWith(".peerjs.com") == true && !request.isForMainFrame) return null
                 return WebResourceResponse("text/plain","UTF-8",403,"Blocked",emptyMap(),null)
             }
         }
@@ -76,13 +75,13 @@ internal class PeerLink(context: Context, private val session: SyncSession, priv
     }
 
     @JavascriptInterface fun ready() { web.post {
-        if (!closed) web.evaluateJavascript("start(" + JSONObject.quote(session.code) + "," + session.host + ").catch(()=>AndroidSync.problem('Kunne ikke starte WebRTC'))",null)
+        if (!closed) web.evaluateJavascript("start(" + JSONObject.quote(session.code) + "," + JSONObject.quote(session.device) + ").catch(()=>AndroidSync.problem('Kunne ikke starte gruppesynk'))",null)
     } }
     @JavascriptInterface fun connection(up: Boolean) {
         if (closed) return
         connected = up
-        sharing.status.value = if (up) "Koblet til" else "Venter på den andre telefonen"
-        if (up) signals.trySend(true)
+        sharing.status.value = if (up) "Ser etter andre i gruppen" else "Venter på nett. Endringer lagres lokalt."
+        if (up) signals.trySend(Unit)
     }
     @JavascriptInterface fun problem(message: String) { if (!closed) sharing.status.value = message.take(120) }
     @JavascriptInterface fun slice(token: Int, offset: Int): String {
@@ -104,27 +103,27 @@ internal class PeerLink(context: Context, private val session: SyncSession, priv
         if (!closed && data != null && data.length == expected) events.trySend(data.toString())
     }
 
-    private suspend fun exchange(input: String?, beat: Boolean) {
+    private suspend fun exchange(input: String?) {
         if (!connected || closed || outgoing.size >= 3) return
         try {
-            val messages = withContext(Dispatchers.IO) { sharing.exchange(session.code,input,beat) }
+            val messages = withContext(Dispatchers.IO) { sharing.exchange(session.code,input) }
             for (text in messages) {
                 if (!connected || closed) return
                 val token = counter.incrementAndGet()
                 outgoing[token] = text
                 web.evaluateJavascript("transmit(" + token + ")",null)
             }
-            if (messages.isNotEmpty()) withContext(Dispatchers.IO) { sharing.prune() }
+            withContext(Dispatchers.IO) { sharing.prune() }
         } catch (e: CancellationException) { throw e }
         catch (e: Exception) { sharing.status.value = e.localizedMessage?.take(120) ?: "Avbrutt synk. Endringene ligger på telefonen." }
     }
 
     suspend fun run(): Unit = coroutineScope {
-        launch { inventory.map { StockMerge.shared(it) }.distinctUntilChanged().collect { signals.trySend(false) } }
-        launch { while (isActive) { delay(20000); signals.trySend(true) } }
+        launch { inventory.map { GroupStock.shared(it) }.distinctUntilChanged().collect { signals.trySend(Unit) } }
+        launch { while (isActive) { delay(20000); signals.trySend(Unit) } }
         while (isActive) kotlinx.coroutines.selects.select<Unit> {
-            events.onReceive { exchange(it,false) }
-            signals.onReceive { exchange(null,it) }
+            events.onReceive { exchange(it) }
+            signals.onReceive { exchange(null) }
         }
     }
 

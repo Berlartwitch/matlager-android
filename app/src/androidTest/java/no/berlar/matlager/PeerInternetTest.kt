@@ -19,14 +19,17 @@ import java.io.File
 
 @RunWith(AndroidJUnit4::class)
 class PeerInternetTest {
-    @Test fun twoAndroidWebViewsShareStockAndReceiptOverPublicDiscovery() = runBlocking<Unit> {
+    @Test fun threePhonesExchangeStockThroughInternetRelay() = runBlocking<Unit> {
         assumeTrue(InstrumentationRegistry.getArguments().getString("matlagerLivePeer") == "true")
         val ctx = ApplicationProvider.getApplicationContext<Context>()
         val dbA = Room.inMemoryDatabaseBuilder(ctx,MatlagerDatabase::class.java).build()
         val dbB = Room.inMemoryDatabaseBuilder(ctx,MatlagerDatabase::class.java).build()
+        val dbC = Room.inMemoryDatabaseBuilder(ctx,MatlagerDatabase::class.java).build()
+        val third = InventoryRepository(dbC)
         val root = File(ctx.cacheDir,newId())
         val a = InventoryRepository(dbA); val b = InventoryRepository(dbB)
         val sa = StockSharing(a,PhotoStore(ctx),File(root,"host")); val sb = StockSharing(b,PhotoStore(ctx),File(root,"guest"))
+        val sc = StockSharing(third,PhotoStore(ctx),File(root,"third"))
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
         val links = mutableListOf<PeerLink>()
         val scenario = ActivityScenario.launch(MainActivity::class.java)
@@ -35,22 +38,25 @@ class PeerInternetTest {
             val shelf = a.quickLocation("Prøve","Hylle")
             val item = a.saveProductAndBatch(null,"Synktest",null,DateKind.BEST_BEFORE,shelf,null,4,"")
             sa.start(code,true); sb.start(code,false)
+            sc.start(code,false)
+            val another = requireNotNull(third.dao.syncSession())
             val owner = requireNotNull(a.dao.syncSession()); val member = requireNotNull(b.dao.syncSession())
             scenario.onActivity { activity ->
                 val layout = FrameLayout(activity)
                 activity.setContentView(layout)
                 links.add(PeerLink(activity,owner,sa,a.inventory))
                 links.add(PeerLink(activity,member,sb,b.inventory))
+                links.add(PeerLink(activity,another,sc,third.inventory))
                 for (link in links) { layout.addView(link.web,16,16); scope.launch { link.run() } }
             }
-            withTimeout(100_000) { while (b.dao.snapshot().total(item) != 4L) delay(500) }
+            withTimeout(100_000) { while (b.dao.snapshot().total(item) != 4L || third.dao.snapshot().total(item) != 4L) delay(500) }
             b.withdraw(item,1)
-            withTimeout(60_000) { while (a.dao.snapshot().total(item) != 3L || a.dao.syncSession()?.confirmed != true) delay(500) }
+            withTimeout(60_000) { while (a.dao.snapshot().total(item) != 3L || third.dao.snapshot().total(item) != 3L) delay(500) }
             assertEquals(a.dao.batches(),b.dao.batches())
         } finally {
             scope.cancel()
             scenario.onActivity { links.forEach { (it.web.parent as? ViewGroup)?.removeView(it.web); it.close() } }
-            scenario.close(); dbA.close(); dbB.close(); root.deleteRecursively()
+            scenario.close(); dbA.close(); dbB.close(); dbC.close(); root.deleteRecursively()
         }
     }
 }

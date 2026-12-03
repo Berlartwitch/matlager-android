@@ -25,18 +25,18 @@ import no.berlar.matlager.sync.StockSharing
     val current = session
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text("Del lager", style = MaterialTheme.typography.titleLarge)
-        Text("Begge kan legge til og ta ut varer. Lageret synkroniseres når begge har appen åpen og er på nett.")
+        Text("Del samme kode med alle som skal ha tilgang. Alle kan endre hele lageret. Telefoner med appen åpen synker over Wi-Fi eller mobildata.")
         if (current == null) {
             Button({ model.run { sharing.start(StockSharing.newCode(),true) } },enabled = !model.busy) { Text("Opprett delingskode") }
             if (!joining) OutlinedButton({ joining = true }) { Text("Bruk en kode") }
             else {
                 OutlinedTextField(input,{ input = it.take(80) },label = { Text("Delingskode") },singleLine = true)
-                Text("Ved tilkobling deles og slås begge lagrene sammen, inkludert bilder.")
+                Text("Når du blir med, deles varene, hyllene og bildene dine med hele gruppen.")
                 Button({ model.run(after = { input = ""; joining = false }) { sharing.start(input,false) } },
-                    enabled = !model.busy && StockSharing.cleanCode(input).matches(Regex("[a-f0-9]{32}"))) { Text("Koble sammen lagrene") }
+                    enabled = !model.busy && StockSharing.cleanCode(input).matches(Regex("[a-f0-9]{32}"))) { Text("Bli med i gruppen") }
             }
         } else {
-            if (current.host) {
+            Column {
                 Text(current.code.uppercase().chunked(4).joinToString("-"),fontFamily = FontFamily.Monospace)
                 TextButton({
                     clipboard.setPrimaryClip(ClipData.newPlainText("Matlager",current.code))
@@ -48,11 +48,12 @@ import no.berlar.matlager.sync.StockSharing
                 }) { Text("Send kode") }
             }
             Text(status)
+            Text("Endringer lagres på telefonen til du får kontakt med en annen i gruppen. Meldingene krypteres før de sendes via offentlige testtjenester.", style = MaterialTheme.typography.bodySmall)
             TextButton({ stop = true }) { Text("Avslutt deling") }
         }
     }
     if (stop) AlertDialog(onDismissRequest = { stop = false },title = { Text("Avslutte delingen?") },
-        text = { Text("Begge beholder sitt lokale lager. Ventende endringer blir ikke sendt etter frakobling.") },
+        text = { Text("Denne telefonen beholder sitt lager og forlater gruppen. De andre kan fortsatt dele med hverandre.") },
         confirmButton = { TextButton({ model.run(after = { stop = false }) { sharing.stop(); sharing.prune() } }) { Text("Avslutt deling") } },
         dismissButton = { TextButton({ stop = false }) { Text("Avbryt") } })
 }
