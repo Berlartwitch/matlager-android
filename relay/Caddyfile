@@ -1,0 +1,13 @@
+{$DOMAIN} {
+    @socket {
+        path /{$ACCESS_PATH}/mqtt
+        header Upgrade websocket
+    }
+    handle @socket {
+        rewrite * /mqtt
+        reverse_proxy broker:9001
+    }
+    handle {
+        respond 404
+    }
+}

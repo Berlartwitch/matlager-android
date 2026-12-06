@@ -36,9 +36,9 @@ internal object GroupAccess {
         return JSONObject().put("pub",enc(pair.public.encoded)).put("priv",enc(pair.private.encoded))
             .put("peers",JSONObject()).put("sent",0)
     }
-    fun relay(code: String) = String(dec(code.split('.')[3]),Charsets.UTF_8)
+    fun relay(code: String) = code.split('.')[3].let { if (it=="default") "" else String(dec(it),Charsets.UTF_8) }
     fun owner(code: String) = code.split('.')[1]
-    fun invite(keys: JSONObject, relay: String) = validate("ML6."+keys.getString("pub")+"."+enc(random(16))+"."+enc(relay.trim().toByteArray()))
+    fun invite(keys: JSONObject, relay: String) = validate("ML6."+keys.getString("pub")+"."+enc(random(16))+"."+(if (relay.isBlank()) "default" else enc(relay.trim().toByteArray())))
     fun validate(code: String): String {
         val parts = code.split('.')
         require(code.length <= 900 && parts.size == 4 && parts[0]=="ML6" && dec(parts[2]).size==16) { "Bruk en ny delingskode fra Matlager Familie." }

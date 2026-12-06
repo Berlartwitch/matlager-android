@@ -77,10 +77,10 @@ class MatlagerViewModel(application: Application) : AndroidViewModel(application
 
     fun addWithoutBarcode() { if (!busy) page = Page.Add() }
 
-    fun save(code: String?, name: String, image: String?, kind: DateKind, location: String, date: Long?, count: Int, notes: String, productId: String? = null) {
+    fun save(code: String?, name: String, image: String?, kind: DateKind, location: String, date: Long?, count: Int, notes: String, productId: String? = null, author: String? = null) {
         var id: String? = null
         run("Varen er lagt til", after = { page = Page.Detail(requireNotNull(id)) }) {
-            id = repo.saveProductAndBatch(code, name, image, kind, location, date, count, notes, productId)
+            id = repo.saveProductAndBatch(code, name, image, kind, location, date, count, notes, productId, author)
         }
     }
 

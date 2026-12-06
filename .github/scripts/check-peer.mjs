@@ -15,20 +15,20 @@ const browser=await chromium.launch({executablePath:'/usr/bin/google-chrome',hea
 const code=process.env.TEST_ROOM || randomBytes(16).toString('hex');
 try {
   async function phone() {
-    const ctx=await browser.newContext(),p=await ctx.newPage();
+    const ctx=await browser.newContext({ignoreHTTPSErrors:process.env.TEST_RELAY==='wss://localhost/local-ci/mqtt'}),p=await ctx.newPage();
     p.on('pageerror',err=>console.error(err.message));
     p.on('console',m=>{if(m.type()==='error') console.log(m.text().split('?')[0].slice(0,130));});
-    await p.addInitScript(({code,id})=>{
+    await p.addInitScript(({code,id,relay})=>{
       window.workerBlocked=false;
       document.addEventListener('securitypolicyviolation',e=>{
         if(e.effectiveDirective==='worker-src') window.workerBlocked=true;
       });
       window.id=id;window.messages=[];window.sent=new Map();let text='';
-      window.AndroidSync={ready:()=>window.start(code,id),connection:v=>window.up=v,problem:m=>console.error(m),
+      window.AndroidSync={ready:()=>window.start(code,id,relay),connection:v=>window.up=v,problem:m=>console.error(m),
         begin:()=>text='',append:s=>text+=s,finish:()=>window.messages.push(JSON.parse(text)),
         slice:(t,i)=>(window.sent.get(t)||'').slice(i,i+24576),release:t=>window.sent.delete(t)};
       window.send=(t,to)=>{window.sent.set(t,JSON.stringify({device:id,to,test:'Blåbær'.repeat(18000)}));window.transmit(t);};
-    },{code,id:randomUUID()});
+    },{code,id:randomUUID(),relay:process.env.TEST_RELAY});
     await p.goto('http://127.0.0.1:'+server.address().port);
     await p.waitForFunction(()=>window.up,null,{timeout:60000});
     assert.equal(await p.evaluate(()=>window.workerBlocked),false,'MQTT must work without a blob worker');
@@ -61,6 +61,6 @@ try {
   await b.evaluate(id=>window.send(2,id),await c.evaluate(()=>window.id));
   await c.waitForFunction(()=>window.messages.length===2,null,{timeout:45000});
   assert.equal(await c.evaluate(()=>window.messages[1].device),await b.evaluate(()=>window.id));
-  console.log('PASS: three clients, encrypted multi-part delivery and continued sharing after creator leaves');
+  console.log('PASS: three clients, encrypted multi-part delivery and transport between two remaining sockets (membership is tested on Android)');
   }
 } finally {await browser.close();server.close();}

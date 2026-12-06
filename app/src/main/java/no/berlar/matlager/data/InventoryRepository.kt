@@ -23,7 +23,9 @@ class InventoryRepository(val database: MatlagerDatabase) {
         dao.saveProfile(Profile(name = it))
     }
 
-    suspend fun rename(value: String) = write {
+    suspend fun rename(value: String) = write { setName(value) }
+
+    private suspend fun setName(value: String) {
         val name = value.trim()
         require(name.length in 1..40 && name.none { it.isISOControl() }) { "Velg et navn med 1–40 tegn." }
         dao.saveProfile(Profile(name = name))
@@ -31,7 +33,7 @@ class InventoryRepository(val database: MatlagerDatabase) {
 
     suspend fun saveProductAndBatch(
         code: String?, name: String, image: String?, kind: DateKind, locationId: String,
-        date: Long?, count: Int, notes: String, productId: String? = null
+        date: Long?, count: Int, notes: String, productId: String? = null, author: String? = null
     ): String = write {
         StockRules.quantity(count)
         StockRules.date(date)
@@ -45,6 +47,7 @@ class InventoryRepository(val database: MatlagerDatabase) {
             name = StockRules.name(name), imageFile = image, defaultDateKind = kind.name, preferredLocationId = locationId
         )
         if (existing == null) dao.insertProduct(product) else dao.updateProduct(product)
+        if (author!=null) setName(author)
         dao.insertBatch(Batch(productId = product.id, quantity = count, dateKind = kind.name,
             dateEpochDay = date, locationId = locationId, notes = notes.trim(), addedBy = profileName()))
         dao.setSettings((dao.settings() ?: AppSettings()).copy(lastLocationId = locationId))

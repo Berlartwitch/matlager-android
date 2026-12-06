@@ -36,6 +36,9 @@ for name in scanner add date; do
   adb shell test -s "/sdcard/matlager-$name.png"
 done
 
+# Keep the full offline report before the live test replaces Gradle's output.
+cp -r app/build/outputs/androidTest-results app/build/screenshots/offline-tests
+
 # Exercise the packaged WebView bridge and Room on three isolated Android stores.
 bash ./gradlew --no-daemon connectedDebugAndroidTest \
   -Pandroid.testInstrumentationRunnerArguments.class=no.berlar.matlager.PeerInternetTest \

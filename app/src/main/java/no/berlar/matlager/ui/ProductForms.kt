@@ -54,6 +54,9 @@ import no.berlar.matlager.data.*
 @Composable fun AddScreen(model: MatlagerViewModel, data: Inventory, barcode: String?, productId: String? = null) {
     val existing = if (productId != null) data.products.firstOrNull { it.id == productId }
         else barcode?.let { code -> data.products.firstOrNull { it.barcode == code } }
+    val profile by remember { model.repo.dao.observeProfile() }.collectAsState(null)
+    var author by rememberSaveable { mutableStateOf("") }
+    var editAuthor by rememberSaveable { mutableStateOf(false) }
     var name by rememberSaveable(barcode) { mutableStateOf(existing?.name ?: "") }
     var nameEdited by rememberSaveable(barcode) { mutableStateOf(false) }
     var lookupMessage by rememberSaveable(barcode) { mutableStateOf("") }
@@ -89,6 +92,12 @@ import no.berlar.matlager.data.*
         SelectField("Lagerplass", location, data.locations.map { it.id to data.locationName(it.id) }) { location = it }
         TextButton({ newPlace = true }) { Icon(Icons.Outlined.Add, null); Text("Opprett ny hylle") }
         OutlinedTextField(notes, { if (it.length <= 4000) notes = it }, Modifier.fillMaxWidth(), label = { Text("Kommentar (valgfritt)") }, minLines = 2)
+        val currentName=profile?.name.orEmpty()
+        if (editAuthor || currentName.startsWith("Telefon ")) {
+            OutlinedTextField(author,{ author=it.take(40) },Modifier.fillMaxWidth(),singleLine=true,
+                label={ Text("Lagt til av") },placeholder={ Text(currentName) },
+                supportingText={ Text("Navnet huskes til neste gang. Lar du feltet stå tomt, brukes $currentName.") })
+        } else TextButton({ editAuthor=true }) { Text("Lagt til av $currentName · Endre") }
         error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
         Button({
             val quantity = count.toIntOrNull()
@@ -100,7 +109,7 @@ import no.berlar.matlager.data.*
                 data.locations.none { it.id == location } -> "Velg eller opprett en lagerplass."
                 else -> null
             }
-            if (error == null) model.save(barcode, name, image, DateKind.parse(kind), requireNotNull(location), parsedDate.getOrNull(), requireNotNull(quantity), notes, existing?.id)
+            if (error == null) model.save(barcode, name, image, DateKind.parse(kind), requireNotNull(location), parsedDate.getOrNull(), requireNotNull(quantity), notes, existing?.id, author.trim().takeIf { it.isNotEmpty() })
         }, Modifier.fillMaxWidth().heightIn(min = 60.dp), enabled = !model.busy) { Text("Lagre på lager") }
     }
     if (newPlace) QuickLocationDialog(model, data, { newPlace = false }) { location = it; newPlace = false }

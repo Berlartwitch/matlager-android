@@ -5,6 +5,7 @@ on:
     branches: [beta/1.5, beta/1.6]
     paths:
       - 'app/src/main/assets/peer/**'
+      - 'relay/**'
       - '.github/scripts/check-peer.mjs'
       - '.github/workflows/peer-test.yml'
 permissions:
@@ -45,3 +46,27 @@ jobs:
         env:
           REMOTE_PHONE: ${{ matrix.phone }}
           TEST_ROOM: ${{ needs.room.outputs.code }}
+
+  private-relay:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    env:
+      DOMAIN: localhost
+      ACCESS_PATH: local-ci
+      TEST_RELAY: wss://localhost/local-ci/mqtt
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-save --ignore-scripts playwright-core@1.55.0
+      - run: docker compose -f relay/compose.yaml up -d
+      - name: Test private relay and reject incorrect path
+        run: |
+          status=$(curl --retry 12 --retry-delay 2 --retry-all-errors -ksS -o /dev/null -w '%{http_code}' -H 'Upgrade: websocket' https://localhost/wrong/mqtt)
+          test "$status" = 404
+          node .github/scripts/check-peer.mjs
+      - if: failure()
+        run: docker compose -f relay/compose.yaml logs --tail=30
+      - if: always()
+        run: docker compose -f relay/compose.yaml down

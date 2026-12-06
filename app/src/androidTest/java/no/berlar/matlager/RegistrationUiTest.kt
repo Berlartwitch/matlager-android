@@ -33,6 +33,7 @@ class RegistrationUiTest {
     @After fun finish() { clear() }
     private fun clear() = runBlocking {
         repo.write {
+            repo.dao.saveProfile(Profile(name="Telefon test"))
             repo.dao.clearUndo(); repo.dao.clearBatches(); repo.dao.clearSeen()
             repo.dao.clearProducts(); repo.dao.clearLocations(); repo.dao.clearAreas()
             repo.dao.setSettings(AppSettings())
@@ -76,9 +77,11 @@ class RegistrationUiTest {
         screen.onNodeWithText("Dato (valgfritt)").performScrollTo()
         screen.onNodeWithText("Kalender").assertExists()
         screenshot("matlager-add")
+        screen.onNodeWithText("Lagt til av").performScrollTo().performTextInput("Testperson")
         save()
         waitForDetails()
         screen.onNodeWithText("Uten dato").assertExists()
+        screen.onNodeWithText("Lagt til av Testperson",substring=true).assertExists()
         val first = runBlocking { repo.dao.snapshot() }
         assertNull(first.products.single().barcode); assertNull(first.batches.single().dateEpochDay)
         screen.onNodeWithText("Legg til", substring = false).performClick()

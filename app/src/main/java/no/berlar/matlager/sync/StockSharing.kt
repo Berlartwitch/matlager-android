@@ -23,7 +23,6 @@ class StockSharing(private val repo: InventoryRepository, private val photos: Ph
     private val requestedPhotos = mutableMapOf<String,Set<String>>()
 
     companion object {
-        private const val MAX_PACKET = 48 * 1024 * 1024
         private fun ByteArray.hex() = joinToString("") { "%02x".format(it) }
         private fun hash(bytes: ByteArray) = MessageDigest.getInstance("SHA-256").digest(bytes).hex()
     }
@@ -59,7 +58,7 @@ class StockSharing(private val repo: InventoryRepository, private val photos: Ph
             peer.put("state",if (approve) "active" else "removed")
             if (!approve) {
                 contacts.remove(id); requestedPhotos.remove(id)
-                peer.put("name","Fjernet")
+                peer.put("name","Fjernet").put("notify",true)
             }
             dao.saveAccess(AccessKeys(payload=k.toString()))
             status.value = if (approve) "Medlem godkjent" else "Tilgangen er fjernet"
@@ -80,7 +79,7 @@ class StockSharing(private val repo: InventoryRepository, private val photos: Ph
         val name = repo.profileName()
         val results = mutableListOf<String>()
         fun send(peer: JSONObject,kind: String,body: JSONObject? = null) {
-            val packet = JSONObject().put("kind",kind).put("name",name)
+            val packet = JSONObject().put("kind",kind).put("name",if (kind=="removed") "Eier" else name)
             if (kind=="data") {
                 packet.put("body",requireNotNull(body))
                 if (session.host) packet.put("list",GroupAccess.roster(k,name))
@@ -105,7 +104,7 @@ class StockSharing(private val repo: InventoryRepository, private val photos: Ph
                 deliver(exchangeStock(code,null))
                 if (session.host) for (id in peers.keys()) {
                     val p = peers.getJSONObject(id)
-                    if (p.getString("state")=="removed") send(p,"removed")
+                    if (p.optBoolean("notify")) { send(p,"removed"); p.remove("notify") }
                 }
             }
         } else {
@@ -201,7 +200,7 @@ class StockSharing(private val repo: InventoryRepository, private val photos: Ph
 
     private suspend fun saveState(session: SyncSession, state: GroupStock): String {
         val bytes = state.encode().toString().toByteArray()
-        require(bytes.size < MAX_PACKET - 1024) { "Lageret er for stort for gruppesynk." }
+        require(bytes.size < 30 * 1024 * 1024) { "Lageret er for stort for gruppesynk." }
         val digest = hash(bytes)
         if (digest != session.base) {
             putFile(File(folder,digest),bytes)
@@ -243,7 +242,7 @@ class StockSharing(private val repo: InventoryRepository, private val photos: Ph
     }
 
     // Each digest acknowledges the complete saved state. A missed message is retried
-    // on the next announcement, including any newer edits. Any member can forward it.
+    // on the next announcement, including any newer edits. The owner forwards it only to approved devices.
     private suspend fun exchangeStock(code: String, input: String?): List<String> {
         val session = dao.syncSession()?.takeIf { it.code == code } ?: return emptyList()
         val message = input?.let { JSONObject(it) }
@@ -301,7 +300,7 @@ class StockSharing(private val repo: InventoryRepository, private val photos: Ph
         val count = contacts.size
         val confirmed = contacts.values.count { it.digest == digest }
         status.value = when {
-            count == 0 -> "Tilkoblet nettet. Venter på andre i gruppen."
+            count == 0 -> if (session.host) "Tilkoblet nettet. Venter på medlemmer." else "Venter på eieren. Endringer er lagret på telefonen."
             requestedPhotos.keys.any { it in contacts } -> "Henter bilder …"
             confirmed < count -> "Synkroniserer med gruppen · $confirmed av $count har bekreftet"
             count == 1 -> "Synkronisert med 1 annen telefon"

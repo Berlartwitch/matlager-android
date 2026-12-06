@@ -1,0 +1,21 @@
+services:
+  broker:
+    image: eclipse-mosquitto:2
+    restart: unless-stopped
+    volumes:
+      - ./mosquitto.conf:/mosquitto/config/mosquitto.conf:ro
+  proxy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    depends_on: [broker]
+    environment:
+      DOMAIN: ${DOMAIN:?Set DOMAIN}
+      ACCESS_PATH: ${ACCESS_PATH:?Set ACCESS_PATH}
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - certificates:/data
+volumes:
+  certificates:

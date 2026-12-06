@@ -6,6 +6,7 @@ on:
     paths-ignore:
       - '.github/scripts/check-peer.mjs'
       - '.github/workflows/peer-test.yml'
+      - 'relay/**'
       - 'ios/**'
       - '.github/workflows/ios.yml'
       - '**/*.md'
