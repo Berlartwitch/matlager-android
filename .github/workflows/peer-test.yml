@@ -2,7 +2,7 @@ name: Test gruppedeling over internett
 on:
   workflow_dispatch:
   push:
-    branches: [beta/1.5]
+    branches: [beta/1.5, beta/1.6]
     paths:
       - 'app/src/main/assets/peer/**'
       - '.github/scripts/check-peer.mjs'

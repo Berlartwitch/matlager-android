@@ -15,6 +15,13 @@ abstract class InventoryDao {
     @Query("SELECT * FROM settings WHERE id=1") abstract fun observeSettings(): Flow<AppSettings?>
     @Query("SELECT * FROM sync_session WHERE id=1") abstract suspend fun syncSession(): SyncSession?
     @Query("SELECT * FROM sync_session WHERE id=1") abstract fun observeSync(): Flow<SyncSession?>
+    @Query("SELECT * FROM profile WHERE id=1") abstract suspend fun profile(): Profile?
+    @Query("SELECT * FROM profile WHERE id=1") abstract fun observeProfile(): Flow<Profile?>
+    @Upsert abstract suspend fun saveProfile(profile: Profile)
+    @Query("SELECT * FROM access_keys WHERE id=1") abstract suspend fun access(): AccessKeys?
+    @Query("SELECT * FROM access_keys WHERE id=1") abstract fun observeAccess(): Flow<AccessKeys?>
+    @Upsert abstract suspend fun saveAccess(keys: AccessKeys)
+    @Query("DELETE FROM access_keys") abstract suspend fun clearAccess()
     @Upsert abstract suspend fun putSync(session: SyncSession)
     @Query("DELETE FROM sync_session") abstract suspend fun unlinkSync()
     @Upsert abstract suspend fun setSettings(settings: AppSettings)
@@ -54,7 +61,7 @@ abstract class InventoryDao {
     open suspend fun snapshot(): Inventory = Inventory(areas(), locations(), products(), batches(), undo(), settings() ?: AppSettings(), seenIds())
 }
 
-@Database(entities = [Area::class, Location::class, Product::class, Batch::class, UndoWithdrawal::class, AppSettings::class, SeenBatch::class, SyncSession::class], version = 4, exportSchema = true)
+@Database(entities = [Area::class, Location::class, Product::class, Batch::class, UndoWithdrawal::class, AppSettings::class, SeenBatch::class, SyncSession::class, Profile::class, AccessKeys::class], version = 5, exportSchema = true)
 abstract class MatlagerDatabase : RoomDatabase() {
     abstract fun dao(): InventoryDao
     fun observe(): Flow<Inventory> = invalidationTracker.createFlow("areas", "locations", "products", "batches", "undo_withdrawal", "settings", "seen_batches")

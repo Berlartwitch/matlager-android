@@ -34,10 +34,10 @@ class PeerInternetTest {
         val links = mutableListOf<PeerLink>()
         val scenario = ActivityScenario.launch(MainActivity::class.java)
         try {
-            val code = StockSharing.newCode()
+            a.rename("Eier"); b.rename("Anne"); third.rename("Per")
             val shelf = a.quickLocation("Prøve","Hylle")
             val item = a.saveProductAndBatch(null,"Synktest",null,DateKind.BEST_BEFORE,shelf,null,4,"")
-            sa.start(code,true); sb.start(code,false)
+            val code = sa.start(host=true); sb.start(code,false)
             sc.start(code,false)
             val another = requireNotNull(third.dao.syncSession())
             val owner = requireNotNull(a.dao.syncSession()); val member = requireNotNull(b.dao.syncSession())
@@ -49,10 +49,19 @@ class PeerInternetTest {
                 links.add(PeerLink(activity,another,sc,third.inventory))
                 for (link in links) { layout.addView(link.web,16,16); scope.launch { link.run() } }
             }
+            withTimeout(90_000) { while (GroupAccess.members(a.dao.access()).count { it.state=="pending" }!=2) delay(300) }
+            assertEquals(0L,b.dao.snapshot().total(item))
+            sa.decide(member.device,true); sa.decide(another.device,true)
             withTimeout(100_000) { while (b.dao.snapshot().total(item) != 4L || third.dao.snapshot().total(item) != 4L) delay(500) }
             b.withdraw(item,1)
             withTimeout(60_000) { while (a.dao.snapshot().total(item) != 3L || third.dao.snapshot().total(item) != 3L) delay(500) }
             assertEquals(a.dao.batches(),b.dao.batches())
+            assertEquals("Eier",b.dao.batches().single().addedBy)
+            sa.decide(member.device,false)
+            a.withdraw(item,1)
+            withTimeout(75_000) { while (b.dao.syncSession()!=null || third.dao.snapshot().total(item)!=2L) delay(300) }
+            assertEquals(3L,b.dao.snapshot().total(item))
+            assertEquals(listOf("Per"),GroupAccess.members(a.dao.access()).map { it.name })
         } finally {
             scope.cancel()
             scenario.onActivity { links.forEach { (it.web.parent as? ViewGroup)?.removeView(it.web); it.close() } }

@@ -40,7 +40,7 @@ internal class PeerLink(context: Context, private val session: SyncSession, priv
                         private val inventory: Flow<no.berlar.matlager.data.Inventory>) {
     private val origin = "https://appassets.androidplatform.net"
     val web = WebView(context)
-    private val events = Channel<String>(8)
+    private val events = Channel<String>(32)
     private val signals = Channel<Unit>(Channel.CONFLATED)
     @Volatile private var connected = false
     @Volatile private var closed = false
@@ -75,7 +75,7 @@ internal class PeerLink(context: Context, private val session: SyncSession, priv
     }
 
     @JavascriptInterface fun ready() { web.post {
-        if (!closed) web.evaluateJavascript("start(" + JSONObject.quote(session.code) + "," + JSONObject.quote(session.device) + ").catch(()=>AndroidSync.problem('Kunne ikke starte gruppesynk'))",null)
+        if (!closed) web.evaluateJavascript("start(" + JSONObject.quote(session.code) + "," + JSONObject.quote(session.device) + "," + JSONObject.quote(GroupAccess.relay(session.code)) + ").catch(()=>AndroidSync.problem('Kunne ikke starte gruppesynk'))",null)
     } }
     @JavascriptInterface fun connection(up: Boolean) {
         if (closed) return
@@ -121,8 +121,9 @@ internal class PeerLink(context: Context, private val session: SyncSession, priv
     }
 
     suspend fun run(): Unit = coroutineScope {
+        launch { sharing.changes.collect { signals.trySend(Unit) } }
         launch { inventory.map { GroupStock.shared(it) }.distinctUntilChanged().collect { signals.trySend(Unit) } }
-        launch { while (isActive) { delay(20000); signals.trySend(Unit) } }
+        launch { while (isActive) { delay(15000); signals.trySend(Unit) } }
         while (isActive) kotlinx.coroutines.selects.select<Unit> {
             events.onReceive { exchange(it) }
             signals.onReceive { exchange(null) }

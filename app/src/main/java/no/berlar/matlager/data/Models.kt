@@ -46,7 +46,8 @@ data class Batch(
     val dateEpochDay: Long?,
     val locationId: String,
     val notes: String = "",
-    val createdAt: Long = System.currentTimeMillis()
+    val createdAt: Long = System.currentTimeMillis(),
+    val addedBy: String? = null
 )
 
 @Entity(tableName = "undo_withdrawal")
@@ -138,3 +139,11 @@ data class SyncSession(
     val sequence: Long = 0, val acknowledged: Long = 0, val base: String? = null, val flight: String? = null,
     val confirmed: Boolean = false
 )
+
+
+// Device preferences and group secrets are never exported with stock.
+@Entity(tableName = "profile")
+data class Profile(@PrimaryKey val id: Int = 1, val name: String)
+
+@Entity(tableName = "access_keys")
+data class AccessKeys(@PrimaryKey val id: Int = 1, val payload: String)

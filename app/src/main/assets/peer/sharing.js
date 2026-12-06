@@ -40,18 +40,21 @@ async function accept(packet) {
   for(let i=0;i<text.length;i+=bridgeChunk) AndroidSync.append(text.slice(i,i+bridgeChunk));
   AndroidSync.finish();
 }
-async function start(code,id) {
+async function start(code,id,relay="") {
   device=id;
-  topic='matlager/v15/'+hex(await digest('topic/'+code));
+  topic='matlager/v16/'+hex(await digest('topic/'+code));
   key=await crypto.subtle.importKey('raw',await digest('key/'+code),{name:'AES-GCM'},false,['encrypt','decrypt']);
   setInterval(expire,15000);
-  for(const url of ['wss://broker.emqx.io:8084/mqtt','wss://test.mosquitto.org:8081/mqtt']) {
+  for(const url of relay ? [relay] : ['wss://broker.emqx.io:8084/mqtt','wss://test.mosquitto.org:8081/mqtt']) {
     // Foreground WebView uses ordinary timers. Its CSP disallows blob workers.
-    const client=mqtt.connect(url,{timerVariant:'native',clean:true,reconnectPeriod:7000,connectTimeout:10000,keepalive:30,
+    const client=mqtt.connect(url,{timerVariant:'native',clean:true,reconnectPeriod:4500,connectTimeout:10000,keepalive:30,
       queueQoSZero:false,resubscribe:false,clientId:'ml'+hex(crypto.getRandomValues(new Uint8Array(10)))});
     client.on('error',()=>{});
     client.on('connect',()=>client.subscribe(topic,{qos:0},(error,granted)=>{
-      if(error || !client.connected || !granted?.length || granted[0].qos===128) return;
+      if(error || !client.connected || !granted?.length || granted[0].qos===128) {
+        if(client.connected) client.stream.destroy();
+        return;
+      }
       clients.add(client); AndroidSync.connection(true);
     }));
     client.on('close',()=>{clients.delete(client); if(!clients.size) AndroidSync.connection(false);});

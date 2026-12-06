@@ -77,7 +77,7 @@ class CodecTest {
         assertNull(row.barcode); assertNull(row.date); assertEquals("product", row.productId)
     }
     @Test fun oldTenColumnCsvRemainsReadable() {
-        val rows = CsvCodec.parse(CsvCodec.encode(fixture()).removePrefix("\uFEFF")).map { it.dropLast(1) }
+        val rows = CsvCodec.parse(CsvCodec.encode(fixture()).removePrefix("\uFEFF")).map { it.dropLast(2) }
         val oldCsv = rows.joinToString("\r\n") { row -> row.joinToString(";") { "\"${it.replace("\"", "\"\"")}\"" } }
         val row = CsvCodec.decode(oldCsv).single()
         assertEquals("00123456", row.barcode); assertNull(row.productId); assertNotNull(row.date)

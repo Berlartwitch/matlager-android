@@ -7,7 +7,7 @@
     <application
         android:name=".MatlagerApplication"
         android:allowBackup="false"
-        android:label="Matlager Gruppe"
+        android:label="Matlager Familie"
         android:icon="@drawable/ic_matlager"
         android:roundIcon="@drawable/ic_matlager"
         android:supportsRtl="true"

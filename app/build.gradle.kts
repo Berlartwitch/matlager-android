@@ -7,13 +7,13 @@ plugins {
 
 android {
     namespace = "no.berlar.matlager"
-    compileSdk = 35
+    compileSdk = 36
     defaultConfig {
-        applicationId = "no.berlar.matlager.groupbeta"
+        applicationId = "no.berlar.matlager.familybeta"
         minSdk = 26
-        targetSdk = 35
-        versionCode = 6
-        versionName = "1.5.0-beta1"
+        targetSdk = 36
+        versionCode = 7
+        versionName = "1.6.0-beta1"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
     buildTypes {

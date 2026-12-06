@@ -55,6 +55,10 @@ import no.berlar.matlager.data.*
                     Text("${batch.quantity} stk", style = MaterialTheme.typography.titleLarge)
                     DateBadge(batch, today, data.settings.warningDays)
                     Text(data.locationName(batch.locationId))
+                    val added = if (batch.createdAt > 0) java.time.Instant.ofEpochMilli(batch.createdAt)
+                        .atZone(java.time.ZoneId.systemDefault()).format(java.time.format.DateTimeFormatter.ofPattern("dd.MM.uuuu HH:mm"))
+                        else "Ukjent dato"
+                    Text("Lagt til av ${batch.addedBy ?: "ukjent"} · $added", style = MaterialTheme.typography.bodySmall)
                     if (batch.notes.isNotBlank()) Text(batch.notes, style = MaterialTheme.typography.bodySmall)
                     Row {
                         TextButton({ editBatch = batch }, Modifier.weight(1f)) { Text("Endre / flytt") }

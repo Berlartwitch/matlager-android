@@ -24,7 +24,7 @@ adb shell wm dismiss-keyguard
 bash ./gradlew --no-daemon connectedDebugAndroidTest
 
 adb install -r app/build/outputs/apk/debug/app-debug.apk
-adb shell am start -W -n no.berlar.matlager.groupbeta/no.berlar.matlager.MainActivity
+adb shell am start -W -n no.berlar.matlager.familybeta/no.berlar.matlager.MainActivity
 adb shell sleep 5
 adb shell screencap -p /sdcard/matlager-home.png
 adb pull /sdcard/matlager-home.png app/build/screenshots/matlager-home.png

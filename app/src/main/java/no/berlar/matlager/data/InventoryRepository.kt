@@ -19,6 +19,16 @@ class InventoryRepository(val database: MatlagerDatabase) {
 
     suspend fun <T> write(action: suspend () -> T): T = mutex.withLock { database.withTransaction { action() } }
 
+    suspend fun profileName(): String = dao.profile()?.name ?: "Telefon ${newId().take(6)}".also {
+        dao.saveProfile(Profile(name = it))
+    }
+
+    suspend fun rename(value: String) = write {
+        val name = value.trim()
+        require(name.length in 1..40 && name.none { it.isISOControl() }) { "Velg et navn med 1–40 tegn." }
+        dao.saveProfile(Profile(name = name))
+    }
+
     suspend fun saveProductAndBatch(
         code: String?, name: String, image: String?, kind: DateKind, locationId: String,
         date: Long?, count: Int, notes: String, productId: String? = null
@@ -36,7 +46,7 @@ class InventoryRepository(val database: MatlagerDatabase) {
         )
         if (existing == null) dao.insertProduct(product) else dao.updateProduct(product)
         dao.insertBatch(Batch(productId = product.id, quantity = count, dateKind = kind.name,
-            dateEpochDay = date, locationId = locationId, notes = notes.trim()))
+            dateEpochDay = date, locationId = locationId, notes = notes.trim(), addedBy = profileName()))
         dao.setSettings((dao.settings() ?: AppSettings()).copy(lastLocationId = locationId))
         product.id
     }
@@ -55,7 +65,7 @@ class InventoryRepository(val database: MatlagerDatabase) {
         require(batch.notes.length <= 4000) { "Kommentaren er for lang." }
         requireNotNull(dao.location(batch.locationId)) { "Lagerplassen finnes ikke lenger." }
         require(original.productId == batch.productId) { "Ugyldig produkt." }
-        dao.updateBatch(batch)
+        dao.updateBatch(batch.copy(addedBy = original.addedBy, createdAt = original.createdAt))
         dao.product(batch.productId)?.let { dao.updateProduct(it.copy(preferredLocationId = batch.locationId)) }
     }
 

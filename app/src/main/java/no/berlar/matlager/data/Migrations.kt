@@ -49,3 +49,13 @@ val MIGRATION_3_4 = object : Migration(3, 4) {
             acknowledged INTEGER NOT NULL, base TEXT, flight TEXT, confirmed INTEGER NOT NULL)""")
     }
 }
+
+val MIGRATION_4_5 = object : Migration(4, 5) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("ALTER TABLE batches ADD COLUMN addedBy TEXT")
+        db.execSQL("CREATE TABLE profile (id INTEGER NOT NULL PRIMARY KEY, name TEXT NOT NULL)")
+        db.execSQL("CREATE TABLE access_keys (id INTEGER NOT NULL PRIMARY KEY, payload TEXT NOT NULL)")
+        // Legacy shared codes cannot identify or revoke individual devices.
+        db.execSQL("DELETE FROM sync_session")
+    }
+}

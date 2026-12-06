@@ -83,7 +83,7 @@ import kotlinx.coroutines.delay
                 "Importer", model::cancelCsv, model::confirmCsv)
         }
         model.pendingRestore?.let { backup ->
-            ConfirmDialog("Gjenopprett sikkerhetskopi?", "Dette erstatter hele matlageret på telefonen med ${backup.inventory.products.size} produkter og ${backup.inventory.batches.size} varegrupper fra sikkerhetskopien. Ta en sikkerhetskopi av dagens lager først dersom du vil beholde det.",
+            ConfirmDialog("Gjenopprett sikkerhetskopi?", "Dette erstatter hele matlageret på telefonen med ${backup.inventory.products.size} produkter og ${backup.inventory.batches.size} varegrupper fra sikkerhetskopien. Avslutt eventuell deling før du gjenoppretter. Ta en kopi av dagens lager først dersom du vil beholde det.",
                 "Erstatt og gjenopprett", model::cancelRestore, model::confirmRestore)
         }
     }

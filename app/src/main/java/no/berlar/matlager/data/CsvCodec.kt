@@ -4,12 +4,13 @@ import java.time.LocalDate
 
 data class CsvStock(val batchId: String, val barcode: String?, val name: String, val quantity: Int,
     val kind: DateKind, val date: Long?, val area: String, val shelf: String, val notes: String, val createdAt: Long,
-    val productId: String? = null)
+    val productId: String? = null, val addedBy: String? = null)
 
 /** Semicolon CSV, UTF-8 BOM, quoted cells and CRLF: compatible with Norwegian Excel. */
 object CsvCodec {
     private val legacyColumns = listOf("varegruppe_id", "strekkode", "produktnavn", "antall", "datotype", "dato", "omrade", "hylle", "kommentar", "registrert_ms")
-    val columns = legacyColumns + "produkt_id"
+    private val previous = legacyColumns + "produkt_id"
+    val columns = previous + "lagt_til_av"
     private fun safe(value: String): String = if (value.startsWith("'") || value.firstOrNull() in listOf('=', '+', '-', '@', '\t', '\r')) "'$value" else value
     private fun unsafe(value: String): String = if (value.startsWith("'")) value.drop(1) else value
     private fun cell(value: String) = "\"${value.replace("\"", "\"\"")}\""
@@ -23,7 +24,7 @@ object CsvCodec {
             val area = data.areas.first { it.id == location.areaId }
             val row = listOf(batch.id, product.barcode?.let { "'$it" }.orEmpty(), safe(product.name), batch.quantity.toString(),
                 DateKind.parse(batch.dateKind).label, batch.dateEpochDay?.let { LocalDate.ofEpochDay(it).toString() }.orEmpty(),
-                safe(area.name), safe(location.name), safe(batch.notes), batch.createdAt.toString(), product.id)
+                safe(area.name), safe(location.name), safe(batch.notes), batch.createdAt.toString(), product.id, safe(batch.addedBy.orEmpty()))
             append(row.joinToString(";", transform = ::cell)).append("\r\n")
         }
     }
@@ -31,7 +32,7 @@ object CsvCodec {
     fun decode(text: String): List<CsvStock> {
         require(text.length <= 10_000_000) { "CSV-filen er for stor (maks 10 MB)." }
         val rows = parse(text.removePrefix("\uFEFF"))
-        require(rows.isNotEmpty() && rows.first() in listOf(columns, legacyColumns)) { "Bruk CSV-formatet fra Matlager. Kolonneoverskriftene stemmer ikke." }
+        require(rows.isNotEmpty() && rows.first() in listOf(columns, previous, legacyColumns)) { "Bruk CSV-formatet fra Matlager. Kolonneoverskriftene stemmer ikke." }
         val result = rows.drop(1).filterNot { it.all(String::isBlank) }.mapIndexed { index, row ->
             try {
                 require(row.size == rows.first().size)
@@ -45,7 +46,8 @@ object CsvCodec {
                 require(productId == null || productId.matches(Regex("[A-Za-z0-9_-]{1,100}")))
                 require(code != null || productId != null) { "Varer uten strekkode må ha produkt_id fra Matlager-eksporten." }
                 CsvStock(row[0], code, StockRules.name(unsafe(row[2])), quantity,
-                    DateKind.parse(row[4]), date, StockRules.name(unsafe(row[6])), StockRules.name(unsafe(row[7])), notes, createdAt, productId)
+                    DateKind.parse(row[4]), date, StockRules.name(unsafe(row[6])), StockRules.name(unsafe(row[7])), notes, createdAt, productId,
+                    row.getOrNull(11)?.let(::unsafe)?.takeIf { it.isNotBlank() }?.also { require(it.length <= 40 && it.none { c -> c.isISOControl() }) })
             } catch (e: Exception) { throw IllegalArgumentException("Ugyldig innhold på CSV-rad ${index + 2}. ${e.message.orEmpty()}") }
         }
         require(result.map { it.batchId }.filter(String::isNotEmpty).let { it.distinct().size == it.size }) { "CSV-filen har duplikate varegruppe-ID-er." }

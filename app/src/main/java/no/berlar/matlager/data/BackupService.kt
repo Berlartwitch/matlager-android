@@ -1,5 +1,6 @@
 package no.berlar.matlager.data
 
+import androidx.room.withTransaction
 import android.content.Context
 import android.net.Uri
 import kotlinx.coroutines.sync.withLock
@@ -53,7 +54,7 @@ class BackupService(private val context: Context, private val repository: Invent
             val same = dao.stock(product.id).any { it.locationId == location.id && it.dateEpochDay == row.date &&
                 it.dateKind == row.kind.name && it.quantity == row.quantity && it.notes == row.notes && it.createdAt == row.createdAt }
             if (same) { dao.markSeen(SeenBatch(id)); skipped++; continue }
-            dao.insertBatch(Batch(id, product.id, row.quantity, row.kind.name, row.date, location.id, row.notes, row.createdAt))
+            dao.insertBatch(Batch(id, product.id, row.quantity, row.kind.name, row.date, location.id, row.notes, row.createdAt, row.addedBy))
             dao.updateProduct(product.copy(preferredLocationId = location.id, defaultDateKind = row.kind.name))
             added++
         }
@@ -62,7 +63,10 @@ class BackupService(private val context: Context, private val repository: Invent
 
     suspend fun backup(uri: Uri) = repository.mutex.withLock {
         val inventory = repository.dao.snapshot()
-        requireNotNull(resolver.openOutputStream(uri, "wt")).use { output ->
+        writeZip(inventory,requireNotNull(resolver.openOutputStream(uri, "wt")))
+    }
+
+    private fun writeZip(inventory: Inventory, output: java.io.OutputStream) {
             ZipOutputStream(output).use { zip ->
                 zip.putNextEntry(ZipEntry("inventory.json"))
                 zip.write(InventoryJson.encode(inventory).toByteArray(Charsets.UTF_8)); zip.closeEntry()
@@ -73,7 +77,6 @@ class BackupService(private val context: Context, private val repository: Invent
                     zip.putNextEntry(ZipEntry("images/$name")); file.inputStream().use { it.copyTo(zip) }; zip.closeEntry()
                 }
             }
-        }
     }
 
     fun prepareRestore(uri: Uri): PreparedRestore {
@@ -107,6 +110,7 @@ class BackupService(private val context: Context, private val repository: Invent
         val copied = mutableListOf<File>()
         try {
             repository.write {
+                require(repository.dao.syncSession() == null) { "Avslutt deling før du gjenoppretter. Det beskytter de andres lager." }
                 val mapping = mutableMapOf<String, String>()
                 File(prepared.directory, "images").listFiles().orEmpty().forEach { source ->
                     val name = "${newId()}.jpg"; mapping[source.name] = name
@@ -124,6 +128,51 @@ class BackupService(private val context: Context, private val repository: Invent
             }
         } catch (e: Exception) { copied.forEach { it.delete() }; throw e }
         finally { prepared.directory.deleteRecursively() }
+    }
+
+    private val folder get() = File(context.filesDir,"automatic")
+    val notice = kotlinx.coroutines.flow.MutableStateFlow("")
+    val copies = kotlinx.coroutines.flow.MutableStateFlow<List<File>>(emptyList())
+    private fun saved() = folder.listFiles().orEmpty().filter { it.isFile && it.extension=="zip" }.sortedByDescending { it.lastModified() }
+    fun refresh() { copies.value = saved() }
+
+    // Write to a sibling first. A failed or interrupted backup leaves the previous ZIP usable.
+    private fun saveLocal(data: Inventory, label: String) {
+        folder.mkdirs()
+        val temp = File(folder,"next.part")
+        try {
+            temp.outputStream().buffered().use { writeZip(data,it) }
+            check(temp.renameTo(File(folder,"$label.zip"))) { "Kunne ikke lagre lokal kopi." }
+            saved().filter { it.name.startsWith("Dag-") }.drop(7).forEach { it.delete() }
+            refresh()
+            notice.value = ""
+        } finally { temp.delete() }
+    }
+    suspend fun automatic() = repository.mutex.withLock {
+        val data = repository.dao.snapshot()
+        if (data.products.isNotEmpty() || data.areas.isNotEmpty() || data.undo!=null)
+            saveLocal(data,"Dag-"+java.time.LocalDate.now())
+        refresh()
+    }
+
+    // Never broadcast a wipe as a stock change. Disconnect and clear the local
+    // inventory atomically before removing images or obsolete checkpoints.
+    suspend fun eraseLocal(keepBackup: Boolean) = repository.mutex.withLock {
+        val dao = repository.dao
+        if (keepBackup) saveLocal(dao.snapshot(),"Før-sletting")
+        repository.database.withTransaction {
+            dao.unlinkSync(); dao.clearAccess()
+            dao.clearUndo(); dao.clearBatches(); dao.clearSeen()
+            dao.clearProducts(); dao.clearLocations(); dao.clearAreas()
+            dao.setSettings((dao.settings() ?: AppSettings()).copy(lastLocationId=null))
+        }
+        context.getSystemService(android.app.NotificationManager::class.java).cancel(110)
+        val targets = listOf(photos.directory,File(context.filesDir,"sync-checkpoints")) +
+            (if (keepBackup) emptyList() else listOf(folder))
+        val failed = targets.filter { it.exists() && !it.deleteRecursively() }
+        photos.directory.mkdirs()
+        refresh()
+        notice.value = if (failed.isEmpty()) "" else "Lageret er tømt, men enkelte lokale filer kunne ikke fjernes."
     }
 
     private fun readLimited(input: InputStream, limit: Int): ByteArray {

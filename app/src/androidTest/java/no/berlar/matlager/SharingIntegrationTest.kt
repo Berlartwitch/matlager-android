@@ -7,7 +7,7 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import kotlinx.coroutines.runBlocking
 import no.berlar.matlager.data.*
-import no.berlar.matlager.sync.StockSharing
+import no.berlar.matlager.sync.*
 import org.json.JSONObject
 import org.junit.Assert.*
 import org.junit.Test
@@ -16,7 +16,7 @@ import java.io.File
 
 @RunWith(AndroidJUnit4::class)
 class SharingIntegrationTest {
-    @Test fun offlineMembersForwardPhotosAndWithdrawalsWithoutTheCreator() = runBlocking<Unit> {
+    @Test fun approvalOfflineEditsPhotosAndRemovalSurviveRestart() = runBlocking<Unit> {
         val ctx = ApplicationProvider.getApplicationContext<Context>()
         val root = File(ctx.cacheDir,newId())
         val databases = List(3) { Room.inMemoryDatabaseBuilder(ctx,MatlagerDatabase::class.java).build() }
@@ -26,46 +26,93 @@ class SharingIntegrationTest {
         }) }
         fun client(i: Int) = StockSharing(repos[i],stores[i],File(root,"state-" + i))
         val clients = MutableList(3) { client(it) }
-        val code = StockSharing.newCode()
-        suspend fun sync(a: Int,b: Int) {
-            val queue = ArrayDeque<Pair<Int,String>>()
-            clients[a].exchange(code,null).forEach { queue.add(b to it) }
-            var count = 0
-            while (queue.isNotEmpty()) {
-                check(++count < 60) { "Meldinger gikk i løkke" }
-                val (to,text) = queue.removeFirst()
-                val from = if (to == a) b else a
-                clients[to].exchange(code,text).forEach { queue.add(from to it) }
-            }
-        }
         try {
-            val a = repos[0]; val b = repos[1]; val c = repos[2]
-            val shelf = a.quickLocation("Bod","Hylle")
-            val bytes = ByteArray(2100000) { (it % 251).toByte() }
+            val a=repos[0]; val b=repos[1]; val c=repos[2]
+            a.rename("Eier"); b.rename("Anne"); c.rename("Per")
+            val code=clients[0].start(host=true)
+            clients[1].start(code,false); clients[2].start(code,false)
+            val ids=repos.map { requireNotNull(it.dao.syncSession()).device }
+            suspend fun sync(i:Int) {
+                val queue=ArrayDeque<String>()
+                queue.addAll(clients[i].exchange(code,null))
+                var n=0
+                while (queue.isNotEmpty()) {
+                    check(++n<100)
+                    val packet=queue.removeFirst()
+                    val to=ids.indexOf(JSONObject(packet).getString("to"))
+                    if (to==0 || to==i) queue.addAll(clients[to].exchange(code,packet))
+                }
+            }
+            val shelf=a.quickLocation("Bod","Hylle")
+            val bytes=ByteArray(220000) { (it%251).toByte() }
             requireNotNull(stores[0].file("test.jpg")).writeBytes(bytes)
-            val item = a.saveProductAndBatch("0700000000001","Ris","test.jpg",DateKind.BEST_BEFORE,shelf,null,10,"")
-            clients.forEachIndexed { i,client -> client.start(code,i==0) }
-            sync(0,1)
-            sync(1,2)
+            val item=a.saveProductAndBatch("0700000000001","Ris","test.jpg",DateKind.BEST_BEFORE,shelf,null,10,"")
+            sync(1); sync(2)
+            assertEquals(2,GroupAccess.members(a.dao.access()).size)
+            assertTrue(b.dao.batches().isEmpty())
+            assertTrue(runCatching { clients[1].decide(ids[2],true) }.isFailure)
+            clients[0].decide(ids[1],true); clients[0].decide(ids[2],true)
+            sync(1); sync(2)
             assertArrayEquals(bytes,requireNotNull(stores[2].file(c.dao.product(item)!!.imageFile)).readBytes())
+            assertEquals("Eier",b.dao.batches().single().addedBy)
             b.withdraw(item,2); c.withdraw(item,3)
-            // Simulate a missing receipt, another offline edit and a restart.
-            val hello = clients[2].exchange(code,null).single()
-            val lost = clients[1].exchange(code,hello).first { JSONObject(it).getString("type") == "stock" }
-            clients[2].exchange(code,lost)
-            clients[2].exchange(code,lost)
-            clients[1] = client(1)
-            b.saveProductAndBatch("0700000000001","Ris",b.dao.product(item)!!.imageFile,DateKind.BEST_BEFORE,shelf,null,4,"")
-            sync(1,2); sync(2,0); sync(0,1)
-            for (repo in repos) assertEquals(9L,repo.dao.snapshot().total(item))
-            assertEquals(a.dao.batches(),b.dao.batches())
-            c.removeBatch(c.dao.batches().first().id)
-            sync(2,1); sync(1,0)
+            val lost=clients[1].exchange(code,null).single()
             clients[0].exchange(code,lost)
-            assertEquals(c.dao.batches(),a.dao.batches())
+            assertTrue(clients[0].exchange(code,lost).isEmpty())
+            clients[1]=client(1)
+            b.saveProductAndBatch("0700000000001","Ris",b.dao.product(item)!!.imageFile,DateKind.BEST_BEFORE,shelf,null,4,"")
+            sync(1); sync(2); sync(1)
+            for (repo in repos) assertEquals(9L,repo.dao.snapshot().total(item))
+            assertEquals(setOf("Anne","Eier"),a.dao.batches().map { it.addedBy }.toSet())
+            val oldKeys=JSONObject(requireNotNull(b.dao.access()).payload)
+            clients[0].decide(ids[1],false)
+            clients[0]=client(0)
+            a.withdraw(item,1); sync(2)
+            assertEquals(8L,c.dao.snapshot().total(item))
+            val packet=JSONObject(clients[0].exchange(code,null).first { JSONObject(it).getString("to")==ids[2] })
+            packet.put("to",ids[1])
+            assertTrue(runCatching { GroupAccess.open(oldKeys,code,packet) }.isFailure)
+            sync(1)
+            assertNull(b.dao.syncSession()); assertNull(b.dao.access())
+            assertEquals(9L,b.dao.snapshot().total(item))
+            clients[1].start(code,false); sync(1)
+            assertEquals(9L,b.dao.snapshot().total(item))
+            assertTrue(GroupAccess.members(a.dao.access()).any { it.name=="Anne" && it.state=="pending" })
             clients.forEach { it.prune() }
-            sync(0,2)
-            assertEquals(c.dao.batches(),a.dao.batches())
         } finally { databases.forEach { it.close() }; root.deleteRecursively() }
+    }
+
+    @Test fun localEraseDisconnectsAndBackupRestoresOnlyStock() = runBlocking<Unit> {
+        val ctx=ApplicationProvider.getApplicationContext<Context>()
+        val root=File(ctx.cacheDir,newId()).apply { mkdirs() }
+        val isolated=object:ContextWrapper(ctx) { override fun getFilesDir()=root }
+        val db=Room.inMemoryDatabaseBuilder(ctx,MatlagerDatabase::class.java).build()
+        try {
+            val r=InventoryRepository(db); val photos=PhotoStore(isolated)
+            val backup=BackupService(isolated,r,photos)
+            r.rename("Anne")
+            val shelf=r.quickLocation("Bod","Hylle")
+            photos.file("test.jpg")!!.writeBytes(byteArrayOf(1,2))
+            r.saveProductAndBatch(null,"Ris","test.jpg",DateKind.BEST_BEFORE,shelf,null,2,"")
+            val original=r.dao.batches().single()
+            r.rename("Per")
+            r.editBatch(original.copy(notes="Endring",addedBy="Feil",createdAt=0))
+            assertEquals(original.copy(notes="Endring"),r.dao.batches().single())
+            assertEquals("Anne",CsvCodec.decode(CsvCodec.encode(r.dao.snapshot())).single().addedBy)
+            val sharing=StockSharing(r,photos,File(root,"sync-checkpoints"))
+            sharing.start(host=true)
+            backup.automatic()
+            val file=backup.copies.value.single()
+            backup.eraseLocal(true)
+            assertNull(r.dao.syncSession()); assertNull(r.dao.access())
+            assertTrue(r.dao.batches().isEmpty() && r.dao.areas().isEmpty() && r.dao.seenIds().isEmpty())
+            assertFalse(photos.file("test.jpg")!!.exists())
+            backup.restore(backup.prepareRestore(android.net.Uri.fromFile(file)))
+            assertEquals("Anne",r.dao.batches().single().addedBy)
+            assertEquals("Per",r.dao.profile()!!.name)
+            assertNull(r.dao.access())
+            backup.eraseLocal(false)
+            assertTrue(backup.copies.value.isEmpty())
+        } finally { db.close(); root.deleteRecursively() }
     }
 }

@@ -17,7 +17,7 @@ object InventoryJson {
             "imageFile" to it.imageFile, "defaultDateKind" to it.defaultDateKind, "preferredLocationId" to it.preferredLocationId) },
         "batches" to array(data.batches) { obj("id" to it.id, "productId" to it.productId, "quantity" to it.quantity,
             "dateKind" to it.dateKind, "dateEpochDay" to it.dateEpochDay, "locationId" to it.locationId,
-            "notes" to it.notes, "createdAt" to it.createdAt) },
+            "notes" to it.notes, "createdAt" to it.createdAt, "addedBy" to it.addedBy) },
         "undo" to data.undo?.payload,
         "seenBatchIds" to JSONArray(data.seenBatchIds),
         "settings" to obj("theme" to data.settings.theme, "reminders" to data.settings.reminders, "warningDays" to data.settings.warningDays,
@@ -36,7 +36,7 @@ object InventoryJson {
             json.getJSONArray("products").mapObjects { Product(it.getString("id"), it.nullable("barcode"), it.getString("name"),
                 it.nullable("imageFile"), it.getString("defaultDateKind"), it.nullable("preferredLocationId")) },
             json.getJSONArray("batches").mapObjects { Batch(it.getString("id"), it.getString("productId"), it.getInt("quantity"),
-                it.getString("dateKind"), if (it.isNull("dateEpochDay")) null else it.getLong("dateEpochDay"), it.getString("locationId"), it.getString("notes"), it.getLong("createdAt")) },
+                it.getString("dateKind"), if (it.isNull("dateEpochDay")) null else it.getLong("dateEpochDay"), it.getString("locationId"), it.getString("notes"), it.getLong("createdAt"), it.nullable("addedBy")) },
             json.nullable("undo")?.let { UndoWithdrawal(payload = it) },
             AppSettings(theme = settings.getString("theme"), reminders = settings.getBoolean("reminders"), warningDays = settings.getInt("warningDays"),
                 lastLocationId = settings.nullable("lastLocationId"), intervalDays = settings.optInt("intervalDays", 1),
@@ -69,6 +69,7 @@ object InventoryJson {
         data.batches.forEach {
             StockRules.quantity(it.quantity); StockRules.date(it.dateEpochDay); DateKind.parse(it.dateKind)
             require(it.productId in productIds && it.locationId in locationIds) { "En vare mangler produkt eller lagerplass." }
+            require(it.addedBy == null || (it.addedBy.length in 1..40 && it.addedBy.none { c -> c.isISOControl() }))
             require(it.notes.length <= 4000 && it.createdAt >= 0)
         }
         require(data.settings.intervalDays in listOf(1, 3, 7))

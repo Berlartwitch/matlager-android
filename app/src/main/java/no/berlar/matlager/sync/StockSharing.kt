@@ -10,7 +10,7 @@ import org.json.JSONObject
 import java.io.File
 import java.io.FileOutputStream
 import java.security.MessageDigest
-import java.security.SecureRandom
+
 
 class StockSharing(private val repo: InventoryRepository, private val photos: PhotoStore, private val folder: File) {
     constructor(app: MatlagerApplication) : this(app.repository, app.photos, File(app.filesDir,"sync-checkpoints"))
@@ -24,23 +24,140 @@ class StockSharing(private val repo: InventoryRepository, private val photos: Ph
 
     companion object {
         private const val MAX_PACKET = 48 * 1024 * 1024
-        fun newCode(): String = ByteArray(16).also { SecureRandom().nextBytes(it) }.hex()
-        fun cleanCode(raw: String) = raw.filterNot { it.isWhitespace() || it == '-' }.lowercase()
         private fun ByteArray.hex() = joinToString("") { "%02x".format(it) }
         private fun hash(bytes: ByteArray) = MessageDigest.getInstance("SHA-256").digest(bytes).hex()
     }
 
-    suspend fun start(raw: String, host: Boolean) = repo.write {
-        val code = cleanCode(raw)
-        require(code.matches(Regex("[0-9a-f]{32}"))) { "Koden skal inneholde 32 tegn. Kopier hele koden." }
+    val access = dao.observeAccess()
+    val changes = MutableStateFlow(0L)
+    private fun reset() { requestedPhotos.clear(); contacts.clear(); photoHashes.clear() }
+
+    suspend fun start(raw: String = "", host: Boolean, relay: String = "") = repo.write {
         require(dao.syncSession() == null) { "Avslutt eksisterende deling først." }
-        requestedPhotos.clear()
-        contacts.clear()
-        dao.putSync(SyncSession(code = code, host = host))
-        status.value = "Venter på andre i gruppen"
+        val keys = GroupAccess.generate()
+        val code = if (host) GroupAccess.invite(keys,relay) else GroupAccess.validate(raw.trim())
+        val device = GroupAccess.id(keys.getString("pub"))
+        if (!host) {
+            val owner = GroupAccess.owner(code)
+            GroupAccess.peers(keys).put(GroupAccess.id(owner),JSONObject().put("pub",owner)
+                .put("name","Eier").put("state","waiting"))
+        }
+        repo.profileName()
+        reset()
+        dao.saveAccess(AccessKeys(payload=keys.toString()))
+        dao.putSync(SyncSession(code=code,host=host,device=device))
+        status.value = if (host) "Venter på medlemmer" else "Venter på godkjenning fra eieren"
+        code
     }
 
-    suspend fun stop() = repo.write { dao.unlinkSync(); contacts.clear(); requestedPhotos.clear(); status.value = "Deling avsluttet" }
+    suspend fun decide(id: String, approve: Boolean) {
+        repo.write {
+            require(dao.syncSession()?.host == true) { "Bare eieren kan endre tilgang." }
+            val k = JSONObject(requireNotNull(dao.access()).payload)
+            val peer = GroupAccess.peers(k).getJSONObject(id)
+            require(peer.getString("state") in (if (approve) listOf("pending") else listOf("pending","active")))
+            peer.put("state",if (approve) "active" else "removed")
+            if (!approve) {
+                contacts.remove(id); requestedPhotos.remove(id)
+                peer.put("name","Fjernet")
+            }
+            dao.saveAccess(AccessKeys(payload=k.toString()))
+            status.value = if (approve) "Medlem godkjent" else "Tilgangen er fjernet"
+        }
+        changes.value++
+    }
+
+    suspend fun stop() = repo.write {
+        dao.unlinkSync(); dao.clearAccess(); reset(); status.value = "Deling avsluttet"
+    }
+
+    // Only the owner forwards stock. Check the current access list inside the same
+    // transaction as each read, merge and encryption, including retries and photos.
+    suspend fun exchange(code: String, input: String?): List<String> = repo.write {
+        val session = dao.syncSession()?.takeIf { it.code==code } ?: return@write emptyList()
+        val k = JSONObject(requireNotNull(dao.access()).payload)
+        val peers = GroupAccess.peers(k)
+        val name = repo.profileName()
+        val results = mutableListOf<String>()
+        fun send(peer: JSONObject,kind: String,body: JSONObject? = null) {
+            val packet = JSONObject().put("kind",kind).put("name",name)
+            if (kind=="data") {
+                packet.put("body",requireNotNull(body))
+                if (session.host) packet.put("list",GroupAccess.roster(k,name))
+            }
+            results.add(GroupAccess.seal(k,code,peer.getString("pub"),packet))
+        }
+        fun deliver(messages: List<String>) {
+            for (msg in messages) {
+                val body = JSONObject(msg)
+                for (id in peers.keys()) {
+                    val peer = peers.getJSONObject(id)
+                    if (peer.getString("state")!="active") continue
+                    if (body.optString("to").let { it.isEmpty() || it==id }) send(peer,"data",body)
+                }
+            }
+        }
+        if (input == null) {
+            if (!session.host && peers.getJSONObject(GroupAccess.id(GroupAccess.owner(code))).getString("state")=="waiting") {
+                send(peers.getJSONObject(GroupAccess.id(GroupAccess.owner(code))),"join")
+                status.value = "Venter på godkjenning fra eieren"
+            } else {
+                deliver(exchangeStock(code,null))
+                if (session.host) for (id in peers.keys()) {
+                    val p = peers.getJSONObject(id)
+                    if (p.getString("state")=="removed") send(p,"removed")
+                }
+            }
+        } else {
+            val wire = JSONObject(input)
+            if (wire.optString("to")!=session.device) return@write emptyList()
+            val pub = wire.getString("pub")
+            if (!session.host && pub!=GroupAccess.owner(code)) return@write emptyList()
+            val msg = GroupAccess.open(k,code,wire)
+            val sender = wire.getString("device")
+            val kind = msg.getString("kind")
+            val alias = GroupAccess.name(msg.getString("name"))
+            val peer = peers.optJSONObject(sender) ?: run {
+                if (!session.host || kind!="join" || peers.keys().asSequence().count {
+                        peers.getJSONObject(it).getString("state")=="pending"
+                    } >= 64) return@write emptyList()
+                JSONObject().put("pub",pub).put("state","pending").also { peers.put(sender,it) }
+            }
+            require(peer.getString("pub")==pub)
+            val seq = msg.getLong("seq")
+            if (seq<=peer.optLong("last",0)) return@write emptyList()
+            peer.put("last",seq)
+            if (peer.getString("state")!="removed") peer.put("name",alias)
+            when {
+                session.host && peer.getString("state")=="removed" -> send(peer,"removed")
+                session.host && peer.getString("state")=="pending" -> status.value = "Ny forespørsel under Del lager"
+                !session.host && kind=="removed" -> {
+                    dao.unlinkSync(); dao.clearAccess(); reset()
+                    status.value = "Tilgangen er avsluttet. Du beholder lageret på telefonen."
+                    return@write emptyList()
+                }
+                session.host && kind=="join" -> deliver(exchangeStock(code,null))
+                kind=="data" -> {
+                    if (!session.host) {
+                        val list = msg.getJSONObject("list")
+                        require(list.has(session.device) && list.has(sender))
+                        for (id in list.keys()) {
+                            GroupAccess.name(list.getJSONObject(id).getString("name"))
+                            require(list.getJSONObject(id).getString("state") in setOf("active","owner"))
+                        }
+                        k.put("list",list)
+                        peer.put("state","active")
+                    }
+                    require(peer.getString("state")=="active")
+                    val body = msg.getJSONObject("body")
+                    require(body.getString("device")==sender)
+                    deliver(exchangeStock(code,body.toString()))
+                }
+            }
+        }
+        dao.saveAccess(AccessKeys(payload=k.toString()))
+        results
+    }
 
     private fun putFile(file: File, bytes: ByteArray) {
         if (file.isFile) return
@@ -107,7 +224,7 @@ class StockSharing(private val repo: InventoryRepository, private val photos: Ph
             require(name in allowed)
             val file = requireNotNull(photos.file(name))
             if (i > 0 && size + file.length() > 2L * 1024 * 1024) break
-            require(file.length() <= 24L * 1024 * 1024) { "Bildet er for stort for synk." }
+            require(file.length() <= 20L * 1024 * 1024) { "Bildet er for stort for synk." }
             size += file.length()
             files.put(name,Base64.encodeToString(file.readBytes(),Base64.NO_WRAP))
         }
@@ -127,14 +244,14 @@ class StockSharing(private val repo: InventoryRepository, private val photos: Ph
 
     // Each digest acknowledges the complete saved state. A missed message is retried
     // on the next announcement, including any newer edits. Any member can forward it.
-    suspend fun exchange(code: String, input: String?): List<String> = repo.write {
-        val session = dao.syncSession()?.takeIf { it.code == code } ?: return@write emptyList()
+    private suspend fun exchangeStock(code: String, input: String?): List<String> {
+        val session = dao.syncSession()?.takeIf { it.code == code } ?: return emptyList()
         val message = input?.let { JSONObject(it) }
         val sender = message?.getString("device").orEmpty()
         if (message != null) {
             require(message.getInt("v") == 2 && sender.matches(Regex("[0-9a-f-]{36}")))
             val target = message.optString("to")
-            if (sender == session.device || (target.isNotEmpty() && target != session.device)) return@write emptyList()
+            if (sender == session.device || (target.isNotEmpty() && target != session.device)) return emptyList()
         }
         val state = readState(session.base)
         val local = current()
@@ -190,7 +307,7 @@ class StockSharing(private val repo: InventoryRepository, private val photos: Ph
             count == 1 -> "Synkronisert med 1 annen telefon"
             else -> "Synkronisert med $count andre telefoner"
         }
-        out
+        return out
     }
 
     suspend fun prune() = repo.write {

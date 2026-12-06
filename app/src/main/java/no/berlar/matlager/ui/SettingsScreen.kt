@@ -78,6 +78,7 @@ import java.time.LocalDate
             }
         }
         item { HorizontalDivider(); Spacer(Modifier.height(16.dp)); Text("Sikkerhetskopi", style = MaterialTheme.typography.titleLarge) }
+        item { LocalCopies(model) }
         item { Text("Ta med hele lageret, produktregisteret, bildene, hyllene og innstillingene til en annen telefon.") }
         item { Button({ backup.launch("Matlager-backup-${LocalDate.now()}.zip") }, Modifier.fillMaxWidth().heightIn(min = 56.dp)) { Text("Lagre sikkerhetskopi") } }
         item { OutlinedButton({ restore.launch(arrayOf("application/zip", "application/octet-stream")) }, Modifier.fillMaxWidth().heightIn(min = 56.dp)) { Text("Gjenopprett sikkerhetskopi") } }
@@ -87,7 +88,9 @@ import java.time.LocalDate
         item { OutlinedButton({ csvExport.launch("Matlager-${LocalDate.now()}.csv") }, Modifier.fillMaxWidth().heightIn(min = 56.dp)) { Text("Eksporter CSV") } }
         item { OutlinedButton({ csvImport.launch(arrayOf("text/*", "application/vnd.ms-excel", "application/octet-stream")) }, Modifier.fillMaxWidth().heightIn(min = 56.dp)) { Text("Importer CSV") } }
         item { Text("Import bruker Matlagers kolonner. Eksisterende varegruppe-ID-er hoppes over. Bruk redigering i appen for å endre eksisterende antall.", style = MaterialTheme.typography.bodySmall) }
-        item { Text("Matlager 1.5 gruppebeta · Produktnavn fra Open Food Facts (ODbL)", style = MaterialTheme.typography.labelLarge) }
+        item { PrivacyInfo() }
+        item { EraseStock(model,data) }
+        item { Text("Matlager 1.6 familiebeta · Produktnavn fra Open Food Facts (ODbL)", style = MaterialTheme.typography.labelLarge) }
     }
 }
 
@@ -96,4 +99,56 @@ import java.time.LocalDate
         Text(label, Modifier.weight(1f))
         Switch(checked, change, enabled = enabled)
     }
+}
+
+
+@Composable private fun LocalCopies(model: MatlagerViewModel) {
+    val copies by model.app.backup.copies.collectAsState()
+    val notice by model.app.backup.notice.collectAsState()
+    var expanded by rememberSaveable { mutableStateOf(false) }
+    Text("Automatiske kopier",style=MaterialTheme.typography.titleMedium)
+    Text("Ved endringer oppdateres dagens kopi på telefonen. Appen beholder de siste sju dagene med kopier. Lagre også en ZIP utenfor appen før avinstallering eller telefonbytte.")
+    if (notice.isNotBlank()) Text(notice,color=MaterialTheme.colorScheme.error)
+    if (copies.isNotEmpty()) {
+        TextButton({ expanded=!expanded }) { Text(if (expanded) "Skjul kopier" else "Vis lokale kopier (${copies.size})") }
+        if (expanded) copies.forEach { file ->
+            val date=java.text.SimpleDateFormat("dd.MM.yyyy HH:mm",java.util.Locale.ROOT).format(java.util.Date(file.lastModified()))
+            TextButton({ model.prepareRestore(android.net.Uri.fromFile(file)) },enabled=!model.busy) {
+                Text((if (file.name.startsWith("Før")) "Før sletting" else "Gjenopprett")+" · "+date)
+            }
+        }
+    }
+}
+
+@Composable private fun EraseStock(model: MatlagerViewModel,data: Inventory) {
+    var show by remember { mutableStateOf(false) }
+    var keep by remember { mutableStateOf(true) }
+    var answer by remember { mutableStateOf("") }
+    OutlinedButton({ keep=true; answer=""; show=true },Modifier.fillMaxWidth(),enabled=!model.busy) {
+        Text("Slett lager",color=MaterialTheme.colorScheme.error)
+    }
+    if (show) AlertDialog(onDismissRequest={ if (!model.busy) show=false },
+        title={ Text("Slette lageret på denne telefonen?") },text={
+            Column(verticalArrangement=Arrangement.spacedBy(8.dp)) {
+                Text("Du fjerner ${data.products.size} produkter, bilder, hyller og angrehistorikk. Deling avsluttes. Hvis du eier gruppen, stopper synk for alle. Andre beholder sine kopier.")
+                Row(verticalAlignment=Alignment.CenterVertically) {
+                    Checkbox(keep,{ keep=it },enabled=!model.busy)
+                    Text("Behold lokale kopier og ta en kopi før sletting")
+                }
+                if (!keep) Text("Alle automatiske kopier i appen slettes også.",color=MaterialTheme.colorScheme.error)
+                Text("Eksporterte filer beholdes.")
+                OutlinedTextField(answer,{ answer=it },label={ Text("Skriv SLETT") },singleLine=true)
+            }
+        },confirmButton={ TextButton({
+            val backup=keep
+            model.run("Lageret på telefonen er slettet",after={ show=false; model.home() }) { model.app.backup.eraseLocal(backup) }
+        },enabled=!model.busy && answer.trim()=="SLETT") { Text("Slett lager",color=MaterialTheme.colorScheme.error) } },
+        dismissButton={ TextButton({ show=false },enabled=!model.busy) { Text("Avbryt") } })
+}
+
+@Composable private fun PrivacyInfo() {
+    var open by rememberSaveable { mutableStateOf(false) }
+    val context=LocalContext.current
+    TextButton({ open=!open }) { Text(if (open) "Skjul personvern" else "Personvern og deling") }
+    if (open) Text(remember { context.assets.open("privacy.txt").bufferedReader().use { it.readText() } })
 }

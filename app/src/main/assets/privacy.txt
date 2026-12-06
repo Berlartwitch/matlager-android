@@ -1,0 +1,12 @@
+Matlager Familie · Personvern i prøveversjonen
+6. desember 2026
+
+Du trenger ingen konto. Lager, bilder, visningsnavn, innstillinger og automatiske kopier ligger i appen på telefonen. Kameraet brukes til strekkoder og produktbilder. Selve skanningen skjer på telefonen. Google ML Kit kan sende tekniske bruks- og feildata når nett er tilgjengelig.
+
+Ved navnesøk for ukjente varer sendes strekkoden til Open Food Facts. Tjenesten ser også IP-adressen din. Du kan bruke appen uten nett og skrive navnet selv.
+
+Deling er frivillig. Eieren godkjenner telefoner. Medlemmer kan lese og endre hele lageret og se navn, registreringstid og kontrollkoder. Navn velges av brukerne. Opplysninger deles via eierens telefon. Lager og bilder krypteres på telefonen før sending. EMQX og Eclipse Mosquitto, eller en server eieren velger, formidler meldingene. Serveren kan se IP-adresse, tidspunkt, meldingsstørrelse og kanal. Del koden privat.
+
+Fjerning stopper nye oppdateringer. Allerede mottatte opplysninger og kopier blir hos mottakerne. Kontakt dem hvis du vil at de skal fjerne kopier. Velg Slett lager for å tømme telefonen. Fjern avkrysningen hvis lokale sikkerhetskopier også skal slettes. Avinstallering fjerner appens lokale data. ZIP og CSV som du har eksportert, må slettes separat. Slike filer er ikke passordbeskyttet.
+
+Spørsmål i betatesten kan rettes til utvikleren av Matlager gjennom den som ga deg testversjonen.

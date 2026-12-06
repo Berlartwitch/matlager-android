@@ -36,7 +36,7 @@ class MigrationTest {
             close()
         }
         helper.runMigrationsAndValidate(name, 2, true, MIGRATION_1_2).close()
-        val upgraded = Room.databaseBuilder(context, MatlagerDatabase::class.java, name).addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4).build()
+        val upgraded = Room.databaseBuilder(context, MatlagerDatabase::class.java, name).addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5).build()
         try {
             val snapshot = upgraded.dao().snapshot()
             assertEquals(old.products, snapshot.products); assertEquals(old.batches, snapshot.batches)
