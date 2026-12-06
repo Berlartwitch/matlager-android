@@ -4,6 +4,7 @@ Android-prosjektet ligger i roten. iPhone- og iPad-versjonen ligger i [ios](ios/
 
 | Versjon | Kilde | Innhold |
 | --- | --- | --- |
+| 1.6 familiebeta | [Android](https://github.com/Berlartwitch/matlager-android/tree/beta/1.6) | Godkjenn og fjern telefoner, se hvem som la inn varer, gjenopprett lokale kopier og slett lageret på én telefon. |
 | 1.5 gruppebeta | [Android](https://github.com/Berlartwitch/matlager-android/tree/beta/1.5) | Flere telefoner deler lager over internett. |
 | 1.4 synkbeta | [Android](https://github.com/Berlartwitch/matlager-android/tree/beta/1.4) | Deling mellom to telefoner. |
 | 1.3 beta | [Prøvegren](https://github.com/Berlartwitch/matlager-android/tree/beta/1.3) | Automatisk navnesøk, sist brukte lagerplass, tastatur som lukkes ved ferdig dato og justerbare varsler. |
@@ -17,7 +18,35 @@ En norsk app for matlager: legg til med eller uten strekkode, skriv dato eller v
 
 Byggstatus for 1.2 vises i [GitHub Actions](https://github.com/Berlartwitch/matlager-android/actions). Testresultatene for 1.1 er bevart på [versjonsgrenen](https://github.com/Berlartwitch/matlager-android/blob/v1.1.0/TESTSTATUS.md).
 
-## Matlager Gruppe 1.5 for Android
+## Matlager Familie 1.6 for Android
+
+### Fra en tidligere versjon
+
+1. La den gamle gruppen synke ferdig. Velg **Innstillinger → Lagre sikkerhetskopi** på telefonen med det oppdaterte lageret. Behold ZIP-filen utenfor appen.
+2. Installer Familie på alle telefonene. Den kan stå ved siden av den gamle appen. Gjenopprett ZIP-filen på **én** telefon. Bruk Familie for nye endringer.
+3. Velg et visningsnavn under **Innstillinger**. På hver varegruppe ser du hvem som registrerte den, med dato og klokkeslett fra telefonen. Navn er selvvalgte. Gamle varer uten navn viser «ukjent». Navn og dato følger ZIP, CSV og synk, også etter navnebytte. Når hele varegruppen er brukt opp, forsvinner den fra varevisningen.
+
+### Deling
+
+1. Eieren velger **Innstillinger → Opprett gruppe → Opprett delingskode → Send kode**. Bruk en ny kode. Alle som blir godkjent, kan lese og endre hele lageret.
+2. De andre velger **Bruk en kode → Be om tilgang**. La begge apper stå åpne. Varer som allerede ligger på den nye telefonen, blir også delt.
+3. Sammenlign kontrollkoden på telefonene. Velg **Godkjenn** ved riktig person. Medlemslisten lagres selv om noen er frakoblet. Én telefon tilsvarer ett medlemskap.
+4. Velg **Fjern** ved en telefon for å stanse nye oppdateringer begge veier. Enheten beholder alt den allerede har fått. Neste gang den kontakter eieren, får den beskjed om fjerningen. Den gamle invitasjonen alene gir ingen lesetilgang. Et nytt medlemskap krever ny godkjenning.
+
+Eieren formidler endringer mellom telefonene og kontrollerer tilgang ved hver overføring. Eieren og mottakeren må ha appen åpen med nett samtidig. De andre trenger ikke være pålogget samtidig med hverandre. Alle kan arbeide uten nett. Appen prøver igjen ved tilkobling, ved endringer og omtrent hvert 15. sekund. Etter at en deltaker selv har forlatt gruppen, kan eieren rydde den gamle oppføringen med **Fjern**.
+
+Appen bruker egne krypteringsnøkler mellom eieren og hver telefon. En mottaker kan fortsatt videresende opplysninger manuelt. Standardvalget bruker offentlige MQTT-testtjenester uten garanti for tilgjengelighet. Gruppen kan i stedet velge [egen server](relay/README.md) ved opprettelse. Eieren må være tilgjengelig også med egen server.
+
+### Kopier og sletting
+
+- Appen oppdaterer dagens lokale ZIP ved endringer og beholder opptil sju dager med kopier. Bruk **Vis lokale kopier** for å gjenopprette. Avslutt deling før gjenoppretting.
+- **Slett lager** krever at du skriver **SLETT**. Telefonen kobles fra før lageret tømmes lokalt. Hvis eieren sletter, stopper deling for hele gruppen. De andre beholder sine data.
+- Standardvalget beholder lokale kopier og lager en egen kopi før sletting. Den erstatter forrige kopi fra sletting. Fjern avkrysningen for å slette også appens lokale kopier. Eksporterte filer berøres aldri.
+- Automatiske kopier forsvinner ved avinstallering eller tap av telefonen. Eksporter ZIP separat. Kopiene gir ingen tilgang til gruppen.
+
+Se [personvern i betaen](app/src/main/assets/privacy.txt) og [status før eventuell publisering](PLAY.md).
+
+## Eldre versjon · Matlager Gruppe 1.5 for Android
 
 1. Installer **Matlager Gruppe** på alle Android-telefonene. Den åpnes som en egen app ved siden av den gamle.
 2. Vil du ta med det gamle lageret, velg **Innstillinger → Lagre sikkerhetskopi** i den gamle appen. Bruk **Gjenopprett sikkerhetskopi** i gruppebetaen på én telefon. Behold sikkerhetskopien.
@@ -71,7 +100,7 @@ Hvis GitHub Actions har oppdateringsnøkkelen satt opp, finner du oppdateringen 
 
 1. Installer [Android Studio](https://developer.android.com/studio).
 2. Pakk ut ZIP-filen. Velg **Open** og åpne mappen `Matlager` (mappen med `settings.gradle.kts`).
-3. La Gradle synkronisere. Installer **Android SDK Platform 35** og **Build Tools 35.0.0** hvis Studio ber om det. Bruk Gradle JDK **17 eller 21**.
+3. La Gradle synkronisere. Installer **Android SDK Platform 36** og **Build Tools 35.0.0** hvis Studio ber om det. Bruk Gradle JDK **17 eller 21**.
 4. Koble til en Android-telefon med USB-feilsøking, eller start en emulator. Velg **Run app**.
 5. For en installerbar APK: kjør `gradlew.bat assembleDebug` i prosjektmappen. Filen ligger i `app/build/outputs/apk/debug/app-debug.apk`.
 

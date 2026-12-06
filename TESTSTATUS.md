@@ -1,4 +1,18 @@
-# Leveranse- og teststatus
+# Matlager Familie 1.6 · 6. desember 2026
+
+[Android-kjøring](https://github.com/Berlartwitch/matlager-android/actions/runs/47702376953) og [nettprøver](https://github.com/Berlartwitch/matlager-android/actions/runs/47702376943) besto på `5170970f3e06f486ca97b43ed49e6ec4976dd376`. Room-skjema 5 i denne grenen kommer direkte fra den kjøringen.
+
+Den signerte testfilen Matlager-1.6-Familie.apk er 43 477 680 byte. SHA-256 er `8171845e44509a3155e17bea4b50e5734ade218b583c2e3486f00e9680ab2b58`.
+
+- 23 ulike Android-tester besto på Android 15 i emulator, inkludert nettprøven som kjøres separat. Enhetstester, lint og bygging av APK og usignert AAB besto også.
+- Tre uavhengige databaser i emulatoren delte et lager over internett. Før godkjenning fikk en deltaker ingen varer. Etter fjerning beholdt telefonen tre enheter mens de andre fikk oppdatert antall til to.
+- Egne tester dekker bilder, samtidige uttak, tapt bekreftelse, omstart, avvist tilgang, navn, dato, CSV, ZIP, lokal sletting og gjenoppretting.
+- Transporten ble også testet på tre separate maskiner. Oppsettet med Caddy og Mosquitto ble kjørt i et midlertidig testmiljø. Det er ingen ny permanent server i drift.
+- APK-signatur og filinnhold er kontrollert separat. Fysiske telefoner og publisering i Play er ikke testet.
+
+---
+
+# Historikk for 1.1
 
 Oppdatert 11. november 2026. Versjon **1.1.0**, versionCode **2**.
 
