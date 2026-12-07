@@ -12,7 +12,7 @@ Skann strekkoden eller legg inn en vare med navn og bilde. Velg hvor den ligger,
 
 Se hva du bør bruke først, velg hvilke varsler du vil ha og finn riktig hylle. Du kan registrere og ta ut varer uten internett. Med nett kan appen foreslå navn på ukjente produkter.
 
-Del lageret med familien. Du godkjenner hver telefon og kan fjerne tilgangen senere. På varegruppene ser du navn og tidspunkt for registrering. For å synkronisere må eieren og den aktuelle deltakeren ha appen åpen samtidig med nett.
+Del lageret med familien. Du godkjenner hver telefon og kan fjerne tilgangen senere. På varegruppene ser du navn og tidspunkt for registrering. Skann en QR-kode for å bli med. På samme lokalnett kan dere synke selv uten internett. Med nettdeling kan krypterte oppdateringer vente til neste gang telefonene får kontakt. Du kan også velge bakgrunnssynk.
 
 Appen lagrer automatiske kopier på telefonen. Eksporter en sikkerhetskopi med bilder når du skal bytte telefon.
 

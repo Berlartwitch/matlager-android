@@ -4,6 +4,7 @@ Android-prosjektet ligger i roten. iPhone- og iPad-versjonen ligger i [ios](ios/
 
 | Versjon | Kilde | Innhold |
 | --- | --- | --- |
+| 1.7 beta | [Android](https://github.com/Berlartwitch/matlager-android/tree/beta/1.7) | Lokalnett uten internett, QR-kode, bakgrunnssynk og kryptert mellomlagring. |
 | 1.6 familiebeta | [Android](https://github.com/Berlartwitch/matlager-android/tree/beta/1.6) | Godkjenn og fjern telefoner, se hvem som la inn varer, gjenopprett lokale kopier og slett lageret på én telefon. |
 | 1.5 gruppebeta | [Android](https://github.com/Berlartwitch/matlager-android/tree/beta/1.5) | Flere telefoner deler lager over internett. |
 | 1.4 synkbeta | [Android](https://github.com/Berlartwitch/matlager-android/tree/beta/1.4) | Deling mellom to telefoner. |
@@ -18,7 +19,37 @@ En norsk app for matlager: legg til med eller uten strekkode, skriv dato eller v
 
 Byggstatus for 1.2 vises i [GitHub Actions](https://github.com/Berlartwitch/matlager-android/actions). Testresultatene for 1.1 er bevart på [versjonsgrenen](https://github.com/Berlartwitch/matlager-android/blob/v1.1.0/TESTSTATUS.md).
 
-## Matlager Familie 1.6 for Android
+## Matlager 1.7 for Android
+
+Du kan fortsatt legge inn varer, skanne, ta bilder, sjekke datoer og bruke lageret helt uten nett. Telefonene kan også dele direkte når de er på samme lokalnett, selv om ruteren har mistet internett.
+
+### Flytt lageret én gang
+
+1. La den gamle gruppen synke ferdig. Velg **Innstillinger → Lagre sikkerhetskopi** på telefonen med riktig beholdning.
+2. Installer 1.7 på alle telefonene. Den åpnes som en egen app. Behold den gamle til du har kontrollert innholdet.
+3. Gjenopprett ZIP-filen på **én** telefon. Bruk en ny gruppe i 1.7. Gamle delingskoder virker bare i den gamle versjonen.
+
+### Koble sammen telefonene uten internett
+
+1. Koble begge til samme Wi-Fi. Velg å bli på nettverket hvis Android sier at det mangler internett. Åpne **Innstillinger** på begge.
+2. Velg **Kun lokalnett** på hver telefon hvis dere aldri vil bruke en server til lagersynk. Direkte deling på lokalnettet er også aktiv med standardinnstillingene.
+3. Eieren velger **Opprett gruppe → Opprett delingskode → Vis QR-kode**.
+4. Den andre velger **Bruk en kode → Skann QR-kode → Be om tilgang**. Dere kan også kopiere koden som tekst.
+5. Sammenlign kontrollkoden og godkjenn telefonen hos eieren. Alle godkjente medlemmer kan lese og endre hele lageret. Eieren kan fjerne en telefon uten å slette den lokale kopien.
+
+La appene stå åpne samtidig for rask lokal synk. Eieren formidler endringer mellom de andre. Hvis telefonen ikke finner eieren automatisk, skann QR-koden ved oppsett eller skriv adressen som vises hos eieren i **Finner du ikke eieren på lokalnettet?**. Bruk den nye adressen om ruteren har byttet den. Gjestenett kan blokkere kontakt mellom telefoner. Lokal deling bruker IPv4, Androids tjenestesøk og en kryptert forbindelse med eieren. Du trenger ingen portåpning i ruteren.
+
+### Innstillinger → Synkronisering
+
+- **Når skal appen synke?** Standard er mens appen er åpen. Velg 15, 30 eller 60 minutter for å be Android prøve også i bakgrunnen. Gjør det på hver telefon, også hos eieren. Batterisparing og tvangsstopp kan utsette synk. «Siste bakgrunnsforsøk» viser når appen forsøkte, uten å garantere levering.
+- **Kun Wi-Fi for synk over internett** begrenser nettdeling på denne telefonen. **Kun lokalnett** kobler helt fra meldingsserverne. Dette gjelder lagersynk. Navnesøk ved skanning kan fortsatt bruke nett.
+- **Mellomlagre krypterte oppdateringer** er på som standard ved nettdeling. Appen ber serveren beholde siste krypterte oppdatering i opptil 24 timer per sending. La dette stå på hos alle hvis dere vil synke på forskjellige tidspunkter. Eieren må fortsatt synke innimellom for å videresende endringer. Store bilder kan kreve flere runder. Bare tidligere sendte data kan nå en fjernet telefon.
+- **Synk nå** ber appen prøve med en gang. Ved strømbrudd hos nettleverandøren må det lokale Wi-Fi-nettet fortsatt være i drift. Uten noen forbindelse blir endringer liggende på telefonen.
+- Standardserverne er offentlige testtjenester. Meldinger kan forsvinne før fristen. Telefonene beholder lageret og kan sende på nytt. Du kan også sette opp [egen server](relay/README.md). Mellomlagring erstatter aldri ZIP-sikkerhetskopien.
+
+Se [teststatus](TESTSTATUS.md) og [personvern](app/src/main/assets/privacy.txt).
+
+## Eldre versjon · Matlager Familie 1.6 for Android
 
 ### Fra en tidligere versjon
 

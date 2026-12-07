@@ -15,4 +15,6 @@ Caddy henter sertifikat og slipper bare WebSocket-trafikk på den hemmelige stie
 
 Velg **Innstillinger → Opprett gruppe → Bruk egen server**. Lim inn `wss://sync.example.org/HEMMELIG_STI/mqtt` med domenet og verdien av ACCESS_PATH. Koden du sender til gruppen inneholder serveradressen. Alle med koden kan bruke transporten. Eieren må godkjenne hver telefon separat før den får lagerdata.
 
-Serveren formidler krypterte meldinger mens telefonene har appen åpen. Eieren må være tilkoblet for å håndheve medlemslisten. Ingen lagermeldinger skal beholdes på serveren. Ta egne sikkerhetskopier. Ved bytte av server må du lage en ny gruppe. Ved lekkasje av stien bør du også skifte ACCESS_PATH og starte proxyen på nytt.
+Fra 1.7 må serveren støtte MQTT 5, WebSocket, abonnement på underemner og meldinger med utløpstid. Oppdater både compose-filen og Mosquitto-konfigurasjonen fra denne grenen hvis du brukte 1.6. Behold din private .env. Start på nytt med `docker compose up -d --force-recreate`.
+
+Når mellomlagring er på, ber telefonene serveren beholde krypterte meldinger i opptil ett døgn per sending. Volumet messages gir Mosquitto lagring mellom omstarter. Driftseieren må selv håndtere logger, eventuelle sikkerhetskopier av volumet og sletting. Ved direkte deling på lokalnettet trengs ingen server. Ved bytte av server må du lage en ny gruppe. Ved lekkasje av stien bør du også skifte ACCESS_PATH og starte proxyen på nytt.

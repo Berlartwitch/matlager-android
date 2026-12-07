@@ -1,3 +1,23 @@
+# Matlager 1.7 · 7. desember 2026
+
+[Android-kjøringen](https://github.com/Berlartwitch/matlager-android/actions/runs/47737652880) bygde versjon 1.7.0-beta1 fra `3180313d461ba88f8deb39471cb1c3a3d55a9473`. [Transporttestene](https://github.com/Berlartwitch/matlager-android/actions/runs/47737370336) brukte samme JavaScript og serveroppsett. APK-en er en separat testinstallasjon med pakkenavn `no.berlar.matlager.sync17`.
+
+Signaturen og innholdet i Matlager-1.7.apk er kontrollert. Filen er 43 822 676 byte. SHA-256 er `91e318ccdc8990d7ba28dd6a89474ebb8952fd243de92ba3f00ef8c832dca87f`.
+
+## Resultater
+
+- 29 ulike Android-tester besto på Android 15 i emulator. De tre testene som hoppes over i den ordinære kjøringen, besto i egne kjøringer. Enhetstester, lint, APK og usignert AAB besto også.
+- To separate lagre i emulatoren delte via krypterte TCP-forbindelser på det lokale nettverksgrensesnittet. Testen brukte oppgitt adresse og dekket godkjenning, bilde, samtidige uttak, ny tilkobling og fjerning av et medlem.
+- Med Wi-Fi og mobildata slått av kontrollerte en egen test at Android manglet validert internett. QR-koden ble generert og lest med den innebygde skanneren. Samme delingsprøve kjørte på den lokale tilbakekoblingsadressen uten meldingsserver.
+- En faktisk WorkManager-jobb uten åpen aktivitet sendte en oppdatering. Mottakeren koblet seg opp først etter at jobben var ferdig. En ny jobb hentet mottakerens uttak etter at mottakeren var koblet fra.
+- Egne tester dekket store bilder mellom separate synkrunder, tre klienter via internett, forsinket levering på offentlig og privat server og transport mellom tre maskiner.
+
+## Gjenstår på fysiske telefoner
+
+Kontroller automatisk oppdagelse mellom to telefoner, QR med kamera, bytte mellom mobilnett og Wi-Fi og batterisparing over natten. For en praktisk prøve kan du koble fra internett på ruteren mens Wi-Fi fortsatt er aktivt. Slå av mobildata på begge telefonene, hold appene åpne og legg til en vare. Kontroller mottak, gjør et uttak på den andre telefonen og sjekk antallet på den første. Bruk adressen som vises hos eieren hvis automatisk søk ikke finner telefonen.
+
+---
+
 # Matlager Familie 1.6 · 6. desember 2026
 
 [Android-kjøring](https://github.com/Berlartwitch/matlager-android/actions/runs/47702376953) og [nettprøver](https://github.com/Berlartwitch/matlager-android/actions/runs/47702376943) besto på `5170970f3e06f486ca97b43ed49e6ec4976dd376`. Room-skjema 5 i denne grenen kommer direkte fra den kjøringen.
