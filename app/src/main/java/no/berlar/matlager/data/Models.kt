@@ -1,5 +1,7 @@
 package no.berlar.matlager.data
 
+import no.berlar.matlager.language.*
+
 import androidx.room.*
 import java.time.LocalDate
 import java.util.UUID
@@ -8,9 +10,11 @@ fun newId(): String = UUID.randomUUID().toString()
 
 enum class DateKind(val label: String) {
     BEST_BEFORE("Best før"), USE_BY("Siste forbruksdag");
+    // label remains stable for legacy CSV import and export.
+    val displayLabel: String get() = if (this == BEST_BEFORE) Words.BEST_BEFORE() else Words.USE_BY()
     companion object {
         fun parse(value: String): DateKind = entries.firstOrNull { it.name == value || it.label.equals(value, true) }
-            ?: throw IllegalArgumentException("Ukjent datotype: $value")
+            ?: throw IllegalArgumentException(Words.UNKNOWN_DATE_TYPE(value))
     }
 }
 
@@ -90,7 +94,7 @@ data class Inventory(
     }
 
     fun locationName(id: String?): String {
-        val location = locations.firstOrNull { it.id == id } ?: return "Velg lagerplass"
+        val location = locations.firstOrNull { it.id == id } ?: return Words.CHOOSE_LOCATION()
         return listOfNotNull(areas.firstOrNull { it.id == location.areaId }?.name, location.name).joinToString(" / ")
     }
     fun stock(productId: String) = batches.filter { it.productId == productId }
@@ -102,26 +106,26 @@ object StockRules {
     const val MAX_QUANTITY = 1_000_000
     fun barcode(value: String): String {
         val normalized = value.trim().replace(" ", "")
-        require(normalized.length in 1..128 && normalized.none { it.isISOControl() }) { "Skriv en gyldig strekkode." }
+        require(normalized.length in 1..128 && normalized.none { it.isISOControl() }) { Words.ENTER_A_VALID_BARCODE() }
         // UPC-A and its EAN-13 representation are the same product.
         return if (normalized.length == 12 && normalized.all { it.isDigit() }) "0$normalized" else normalized
     }
     fun name(value: String): String = value.trim().also {
-        require(it.isNotEmpty() && it.length <= 200) { "Navnet må ha 1–200 tegn." }
+        require(it.isNotEmpty() && it.length <= 200) { Words.USE_1_200_CHARACTERS_FOR_THE() }
     }
     fun quantity(value: Int) {
-        require(value in 1..MAX_QUANTITY) { "Antall må være mellom 1 og $MAX_QUANTITY." }
+        require(value in 1..MAX_QUANTITY) { Words.QUANTITY_MUST_BE_BETWEEN_1_AND(MAX_QUANTITY) }
     }
     fun date(value: Long?) {
         if (value == null) return
-        require(value in LocalDate.of(1900, 1, 1).toEpochDay()..LocalDate.of(2200, 12, 31).toEpochDay()) { "Velg en gyldig dato." }
+        require(value in LocalDate.of(1900, 1, 1).toEpochDay()..LocalDate.of(2200, 12, 31).toEpochDay()) { Words.CHOOSE_A_VALID_DATE() }
     }
     fun checkedAdd(current: Int, added: Int): Int = Math.addExact(current, added).also(::quantity)
 
     /** Exact withdrawal allocation, earliest date first. Never partially fulfils an invalid request. */
     fun withdrawal(batches: List<Batch>, count: Int): List<Batch> {
         quantity(count)
-        require(batches.sumOf { it.quantity.toLong() } >= count) { "Det er ikke så mange varer på lager." }
+        require(batches.sumOf { it.quantity.toLong() } >= count) { Words.NOT_ENOUGH_IN_STOCK() }
         var remaining = count
         return batches.sortedWith(compareBy<Batch> { it.dateEpochDay ?: Long.MAX_VALUE }.thenBy { it.createdAt }.thenBy { it.id })
             .mapNotNull { batch ->

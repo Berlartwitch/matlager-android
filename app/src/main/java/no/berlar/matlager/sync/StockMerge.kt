@@ -1,5 +1,7 @@
 package no.berlar.matlager.sync
 
+import no.berlar.matlager.language.*
+
 import no.berlar.matlager.data.*
 import org.json.JSONArray
 import org.json.JSONObject
@@ -132,7 +134,7 @@ internal class GroupStock {
         val allBatches = groups.getValue("batches")
         val batches = allBatches.mapNotNull { (id,row) ->
             val count = quantity("batches/" + id)
-            require(count <= StockRules.MAX_QUANTITY) { "For høyt antall i en delt varegruppe." }
+            require(count <= StockRules.MAX_QUANTITY) { Words.QUANTITY_TOO_HIGH_IN_A_SHARED() }
             if (count > 0) row.put("quantity",count) else null
         }
         fun active(table: String, required: Set<String>) = groups.getValue(table).filter { (id,row) ->

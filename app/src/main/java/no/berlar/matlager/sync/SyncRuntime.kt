@@ -1,5 +1,7 @@
 package no.berlar.matlager.sync
 
+import no.berlar.matlager.language.*
+
 import android.content.Context
 import android.net.*
 import android.os.SystemClock
@@ -33,8 +35,8 @@ class SyncRuntime(private val app:MatlagerApplication) {
     val options=MutableStateFlow(SyncOptions(prefs.getInt("minutes",0),prefs.getBoolean("wifi",false),
         prefs.getBoolean("lan",false),prefs.getBoolean("mail",true),prefs.getString("address","").orEmpty()))
     val localAddress=MutableStateFlow("")
-    val lan=MutableStateFlow("")
-    val internet=MutableStateFlow("")
+    val lan=MutableStateFlow(Notice())
+    val internet=MutableStateFlow(Notice())
     val lastRun=MutableStateFlow(prefs.getLong("lastRun",0L))
     private val foreground=MutableStateFlow(false)
     private val workers=MutableStateFlow(0)
@@ -139,7 +141,7 @@ class SyncRuntime(private val app:MatlagerApplication) {
     }
     private suspend fun runLocal(s:SyncSession) {
         combine(routes,options) { r,o -> r.local to o.address }.distinctUntilChanged().collectLatest { (network,address) ->
-            if (network==null) { lan.value="Venter på Wi-Fi eller kabelnett"; return@collectLatest }
+            if (network==null) { lan.value=Words.WAITING_FOR_WI_FI_OR_ETHERNET.notice(); return@collectLatest }
             while (currentCoroutineContext().isActive) {
                 val link=LocalLink(app,network,s,app.sharing,app.repository.inventory,address)
                 local=link
@@ -148,14 +150,14 @@ class SyncRuntime(private val app:MatlagerApplication) {
                         val display=launch {
                             combine(link.endpoint,link.connected) { ip,n ->
                                 localAddress.value=ip
-                                val state=if (n>0) "$n lokal forbindelse"+(if (n==1) "" else "r") else "Søker på lokalnettet"
-                                if (ip.isBlank()) state else "$state · $ip"
+                                val state=if (n>0) Words.LOCAL_CONNECTIONS.notice(n) else Words.SEARCHING_LOCAL_NETWORK.notice()
+                                if (ip.isBlank()) state else state.copy(suffix = " · $ip")
                             }.collect { lan.value=it }
                         }
                         try { link.run() } finally { display.cancel() }
                     }
                 } catch (e:CancellationException) { throw e }
-                catch (_:Exception) { lan.value="Prøver lokalnettet på nytt" }
+                catch (_:Exception) { lan.value=Words.RETRYING_LOCAL_NETWORK.notice() }
                 finally { local=null; localAddress.value="" }
                 delay(5000)
             }
@@ -164,21 +166,21 @@ class SyncRuntime(private val app:MatlagerApplication) {
     private suspend fun runInternet(s:SyncSession) {
         combine(routes,options) { r,o ->
             val blocked=when {
-                o.lanOnly -> "Serverdeling er slått av"
-                !o.allowInternet(r.defaultWifi) -> "Venter på Wi-Fi"
-                !r.online -> "Ingen internettforbindelse"
-                else -> ""
+                o.lanOnly -> Words.SERVER_SHARING_IS_OFF.notice()
+                !o.allowInternet(r.defaultWifi) -> Words.WAITING_FOR_WI_FI.notice()
+                !r.online -> Words.NO_INTERNET_CONNECTION.notice()
+                else -> null
             }
             blocked to o.mailbox
         }.distinctUntilChanged().collectLatest { (blocked,mail) ->
-            if (blocked.isNotEmpty()) { internet.value=blocked; return@collectLatest }
+            if (blocked != null) { internet.value=blocked; return@collectLatest }
             while (currentCoroutineContext().isActive) {
                 try {
                     val link=PeerLink(app,s,app.sharing,app.repository.inventory,mail,internet)
                     web=link
                     try { link.run() } finally { link.close(); web=null }
                 } catch (e:CancellationException) { throw e }
-                catch (_:Exception) { internet.value="Prøver serveren på nytt" }
+                catch (_:Exception) { internet.value=Words.RETRYING_SERVER.notice() }
                 delay(5000)
             }
         }

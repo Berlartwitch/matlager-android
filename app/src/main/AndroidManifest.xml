@@ -10,7 +10,7 @@
     <application
         android:name=".MatlagerApplication"
         android:allowBackup="false"
-        android:label="Matlager 1.7"
+        android:label="Matlager 1.8"
         android:icon="@drawable/ic_matlager"
         android:roundIcon="@drawable/ic_matlager"
         android:supportsRtl="true"

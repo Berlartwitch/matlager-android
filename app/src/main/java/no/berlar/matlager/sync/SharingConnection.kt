@@ -1,5 +1,7 @@
 package no.berlar.matlager.sync
 
+import no.berlar.matlager.language.*
+
 import android.annotation.SuppressLint
 import android.content.Context
 import android.webkit.*
@@ -28,7 +30,7 @@ import java.util.concurrent.atomic.AtomicInteger
 @SuppressLint("SetJavaScriptEnabled", "AddJavascriptInterface")
 internal class PeerLink(context: Context, private val session: SyncSession, private val sharing: StockSharing,
                         private val inventory: Flow<no.berlar.matlager.data.Inventory>,
-                        private val mailbox:Boolean=false, private val transport:MutableStateFlow<String> = MutableStateFlow("")) {
+                        private val mailbox:Boolean=false, private val transport:MutableStateFlow<Notice> = MutableStateFlow(Notice())) {
     private val main=android.os.Handler(android.os.Looper.getMainLooper())
     @Volatile private var force=true
     @Volatile private var activity=0L
@@ -46,7 +48,7 @@ internal class PeerLink(context: Context, private val session: SyncSession, priv
     private var expected = 0
 
     init {
-        transport.value = "Kobler til server"
+        transport.value = Words.CONNECTING_TO_SERVER.notice()
         web.settings.apply {
             javaScriptEnabled = true
             allowFileAccess = false
@@ -71,15 +73,19 @@ internal class PeerLink(context: Context, private val session: SyncSession, priv
     }
 
     @JavascriptInterface fun ready() { main.post {
-        if (!closed) web.evaluateJavascript("start(" + JSONObject.quote(session.code) + "," + JSONObject.quote(session.device) + "," + JSONObject.quote(GroupAccess.relay(session.code)) + "," + mailbox + ").catch(()=>AndroidSync.problem('Kunne ikke starte gruppesynk'))",null)
+        if (!closed) web.evaluateJavascript("start(" + JSONObject.quote(session.code) + "," + JSONObject.quote(session.device) + "," + JSONObject.quote(GroupAccess.relay(session.code)) + "," + mailbox + ").catch(()=>AndroidSync.problem('start'))",null)
     } }
     @JavascriptInterface fun connection(up: Boolean) {
         if (closed) return
         connected = up
-        transport.value = if (up) "Kontakt med server" else "Venter på server"
+        transport.value = if (up) Words.CONNECTED_TO_SERVER.notice() else Words.WAITING_FOR_SERVER.notice()
         if (up) refresh()
     }
-    @JavascriptInterface fun problem(message: String) { if (!closed) transport.value = message.take(120) }
+    @JavascriptInterface fun problem(message: String) { if (!closed) transport.value = when (message) {
+        "mailbox" -> Words.MAILBOX_REJECTED.notice()
+        "send" -> Words.SEND_RETRY.notice()
+        else -> Words.SYNC_START_FAILED.notice()
+    } }
     @JavascriptInterface fun slice(token: Int, offset: Int): String {
         val s = outgoing[token] ?: return ""
         return if (offset in 0 until s.length) s.substring(offset,minOf(offset + 24576,s.length)) else ""
@@ -116,7 +122,7 @@ internal class PeerLink(context: Context, private val session: SyncSession, priv
             }
             withContext(Dispatchers.IO) { sharing.prune() }
         } catch (e: CancellationException) { throw e }
-        catch (e: Exception) { sharing.status.value = e.localizedMessage?.take(120) ?: "Avbrutt synk. Endringene ligger på telefonen." }
+        catch (e: Exception) { sharing.status.value = Words.SYNC_INTERRUPTED.notice().copy(suffix = e.localizedMessage?.take(120)?.let { " · $it" }.orEmpty()) }
     }
 
     suspend fun run(): Unit = coroutineScope {

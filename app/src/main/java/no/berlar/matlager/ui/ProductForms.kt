@@ -1,5 +1,7 @@
 package no.berlar.matlager.ui
 
+import no.berlar.matlager.language.*
+
 import android.Manifest
 import android.content.pm.PackageManager
 import android.net.Uri
@@ -30,10 +32,10 @@ import no.berlar.matlager.data.*
     }
     fun openCamera() {
         try { val uri = model.photos.cameraUri(); cameraUri = uri.toString(); camera.launch(uri) }
-        catch (_: Exception) { model.notify("Kunne ikke åpne kameraet. Velg et bilde fra galleriet.") }
+        catch (_: Exception) { model.notify(Words.COULD_NOT_OPEN_CAMERA_CHOOSE_A()) }
     }
     val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { allowed ->
-        if (allowed) openCamera() else model.notify("Kameratilgang ble ikke gitt. Du kan velge fra galleriet.")
+        if (allowed) openCamera() else model.notify(Words.CAMERA_ACCESS_DENIED_YOU_CAN_CHOOSE())
     }
     val gallery = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
         if (uri != null) model.importPhoto(uri) { changed(it) }
@@ -44,10 +46,10 @@ import no.berlar.matlager.data.*
             OutlinedButton({
                 if (ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) openCamera()
                 else permission.launch(Manifest.permission.CAMERA)
-            }) { Icon(Icons.Outlined.PhotoCamera, null); Spacer(Modifier.width(6.dp)); Text("Ta bilde") }
-            OutlinedButton({ gallery.launch("image/*") }) { Text("Velg bilde") }
+            }) { Icon(Icons.Outlined.PhotoCamera, null); Spacer(Modifier.width(6.dp)); Text(Words.TAKE_PHOTO()) }
+            OutlinedButton({ gallery.launch("image/*") }) { Text(Words.CHOOSE_PHOTO()) }
         }
-        if (name != null) TextButton({ changed(null) }) { Text("Fjern bilde") }
+        if (name != null) TextButton({ changed(null) }) { Text(Words.REMOVE_PHOTO()) }
     }
 }
 
@@ -62,11 +64,11 @@ import no.berlar.matlager.data.*
     var lookupMessage by rememberSaveable(barcode) { mutableStateOf("") }
     LaunchedEffect(barcode, existing?.id) {
         if (existing == null && barcode != null && ProductLookup.supports(barcode) && !nameEdited && name.isBlank()) {
-            lookupMessage = "Søker etter produktnavn …"
+            lookupMessage = Words.LOOKING_UP_PRODUCT_NAME()
             val found = ProductLookup.findName(barcode)
             if (!nameEdited) {
                 if (found != null) name = found
-                lookupMessage = if (found == null) "Fant ikke navn på nett. Skriv inn navnet selv." else "Navn fra Open Food Facts"
+                lookupMessage = if (found == null) Words.NO_NAME_FOUND_ONLINE_ENTER_IT() else Words.NAME_FROM_OPEN_FOOD_FACTS()
             }
         }
     }
@@ -80,37 +82,37 @@ import no.berlar.matlager.data.*
     var newPlace by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).imePadding().padding(20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        Text(if (existing == null) "Nytt produkt" else "Produktet er gjenkjent", style = MaterialTheme.typography.titleLarge)
-        Text(barcode?.let { "Strekkode: $it" } ?: "Uten strekkode", style = MaterialTheme.typography.bodySmall)
-        OutlinedTextField(name, { if (it.length <= 200) { nameEdited = true; name = it } }, Modifier.fillMaxWidth(), label = { Text("Produktnavn") }, singleLine = true)
+        Text(if (existing == null) Words.NEW_PRODUCT() else Words.PRODUCT_RECOGNISED(), style = MaterialTheme.typography.titleLarge)
+        Text(barcode?.let { Words.BARCODE(it) } ?: Words.NO_BARCODE(), style = MaterialTheme.typography.bodySmall)
+        OutlinedTextField(name, { if (it.length <= 200) { nameEdited = true; name = it } }, Modifier.fillMaxWidth(), label = { Text(Words.PRODUCT_NAME()) }, singleLine = true)
         if (!nameEdited && lookupMessage.isNotBlank()) Text(lookupMessage, style = MaterialTheme.typography.bodySmall)
         PhotoControls(model, image) { image = it }
         OutlinedTextField(count, { if (it.length <= 7 && it.all(Char::isDigit)) count = it }, Modifier.fillMaxWidth(),
-            label = { Text("Antall") }, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
-        SelectField("Datotype", kind, DateKind.entries.map { it.name to it.label }) { kind = it }
+            label = { Text(Words.QUANTITY()) }, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
+        SelectField(Words.DATE_TYPE(), kind, DateKind.entries.map { it.name to it.displayLabel }) { kind = it }
         DateInput(dateText) { dateText = it; error = null }
-        SelectField("Lagerplass", location, data.locations.map { it.id to data.locationName(it.id) }) { location = it }
-        TextButton({ newPlace = true }) { Icon(Icons.Outlined.Add, null); Text("Opprett ny hylle") }
-        OutlinedTextField(notes, { if (it.length <= 4000) notes = it }, Modifier.fillMaxWidth(), label = { Text("Kommentar (valgfritt)") }, minLines = 2)
+        SelectField(Words.LOCATION(), location, data.locations.map { it.id to data.locationName(it.id) }) { location = it }
+        TextButton({ newPlace = true }) { Icon(Icons.Outlined.Add, null); Text(Words.CREATE_NEW_SHELF()) }
+        OutlinedTextField(notes, { if (it.length <= 4000) notes = it }, Modifier.fillMaxWidth(), label = { Text(Words.NOTE_OPTIONAL()) }, minLines = 2)
         val currentName=profile?.name.orEmpty()
-        if (editAuthor || currentName.startsWith("Telefon ")) {
+        if (editAuthor || currentName.startsWith("Telefon ") || currentName.startsWith("Phone ")) {
             OutlinedTextField(author,{ author=it.take(40) },Modifier.fillMaxWidth(),singleLine=true,
-                label={ Text("Lagt til av") },placeholder={ Text(currentName) },
-                supportingText={ Text("Navnet huskes til neste gang. Lar du feltet stå tomt, brukes $currentName.") })
-        } else TextButton({ editAuthor=true }) { Text("Lagt til av $currentName · Endre") }
+                label={ Text(Words.ADDED_BY()) },placeholder={ Text(currentName) },
+                supportingText={ Text(Words.WE_LL_REMEMBER_THIS_NAME_LEAVE(currentName)) })
+        } else TextButton({ editAuthor=true }) { Text(Words.EDIT_AUTHOR(currentName)) }
         error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
         Button({
             val quantity = count.toIntOrNull()
             val parsedDate = runCatching { DateEntry.parse(dateText) }
             error = when {
-                name.isBlank() -> "Skriv produktnavnet."
-                quantity == null || quantity !in 1..StockRules.MAX_QUANTITY -> "Skriv et antall mellom 1 og ${StockRules.MAX_QUANTITY}."
+                name.isBlank() -> Words.ENTER_THE_PRODUCT_NAME()
+                quantity == null || quantity !in 1..StockRules.MAX_QUANTITY -> Words.ENTER_A_QUANTITY_BETWEEN_1_AND(StockRules.MAX_QUANTITY)
                 parsedDate.isFailure -> parsedDate.exceptionOrNull()?.message
-                data.locations.none { it.id == location } -> "Velg eller opprett en lagerplass."
+                data.locations.none { it.id == location } -> Words.CHOOSE_OR_CREATE_A_LOCATION()
                 else -> null
             }
             if (error == null) model.save(barcode, name, image, DateKind.parse(kind), requireNotNull(location), parsedDate.getOrNull(), requireNotNull(quantity), notes, existing?.id, author.trim().takeIf { it.isNotEmpty() })
-        }, Modifier.fillMaxWidth().heightIn(min = 60.dp), enabled = !model.busy) { Text("Lagre på lager") }
+        }, Modifier.fillMaxWidth().heightIn(min = 60.dp), enabled = !model.busy) { Text(Words.SAVE_TO_INVENTORY()) }
     }
     if (newPlace) QuickLocationDialog(model, data, { newPlace = false }) { location = it; newPlace = false }
 }
@@ -120,17 +122,17 @@ import no.berlar.matlager.data.*
     var image by rememberSaveable { mutableStateOf(product.imageFile) }
     var kind by rememberSaveable { mutableStateOf(product.defaultDateKind) }
     var location by rememberSaveable { mutableStateOf(product.preferredLocationId) }
-    AlertDialog(onDismissRequest = dismiss, title = { Text("Endre produkt") }, text = {
+    AlertDialog(onDismissRequest = dismiss, title = { Text(Words.EDIT_PRODUCT()) }, text = {
         Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            OutlinedTextField(name, { if (it.length <= 200) name = it }, label = { Text("Navn") }, singleLine = true)
+            OutlinedTextField(name, { if (it.length <= 200) name = it }, label = { Text(Words.NAME()) }, singleLine = true)
             PhotoControls(model, image) { image = it }
-            SelectField("Standard datotype", kind, DateKind.entries.map { it.name to it.label }) { kind = it }
-            SelectField("Foretrukket hylle", location, data.locations.map { it.id to data.locationName(it.id) }) { location = it }
+            SelectField(Words.DEFAULT_DATE_TYPE(), kind, DateKind.entries.map { it.name to it.displayLabel }) { kind = it }
+            SelectField(Words.PREFERRED_SHELF(), location, data.locations.map { it.id to data.locationName(it.id) }) { location = it }
         }
-    }, confirmButton = { TextButton({ model.run("Produktet er oppdatert", after = dismiss) {
+    }, confirmButton = { TextButton({ model.run(Words.PRODUCT_UPDATED(), after = dismiss) {
         model.repo.editProduct(product.copy(name = name, imageFile = image, defaultDateKind = kind, preferredLocationId = location))
-    } }, enabled = !model.busy && name.isNotBlank()) { Text("Lagre") } },
-        dismissButton = { TextButton(dismiss, enabled = !model.busy) { Text("Avbryt") } })
+    } }, enabled = !model.busy && name.isNotBlank()) { Text(Words.SAVE()) } },
+        dismissButton = { TextButton(dismiss, enabled = !model.busy) { Text(Words.CANCEL()) } })
 }
 
 @Composable fun EditBatchDialog(model: MatlagerViewModel, data: Inventory, batch: Batch, dismiss: () -> Unit) {
@@ -139,17 +141,17 @@ import no.berlar.matlager.data.*
     var dateText by rememberSaveable { mutableStateOf(DateEntry.keyboardValue(batch.dateEpochDay)) }
     var location by rememberSaveable { mutableStateOf(batch.locationId) }
     var notes by rememberSaveable { mutableStateOf(batch.notes) }
-    AlertDialog(onDismissRequest = dismiss, title = { Text("Endre eller flytt varer") }, text = {
+    AlertDialog(onDismissRequest = dismiss, title = { Text(Words.EDIT_OR_MOVE_ITEMS()) }, text = {
         Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            OutlinedTextField(count, { if (it.length <= 7 && it.all(Char::isDigit)) count = it }, label = { Text("Antall") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
-            SelectField("Datotype", kind, DateKind.entries.map { it.name to it.label }) { kind = it }
+            OutlinedTextField(count, { if (it.length <= 7 && it.all(Char::isDigit)) count = it }, label = { Text(Words.QUANTITY()) }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
+            SelectField(Words.DATE_TYPE(), kind, DateKind.entries.map { it.name to it.displayLabel }) { kind = it }
             DateInput(dateText) { dateText = it }
-            SelectField("Lagerplass", location, data.locations.map { it.id to data.locationName(it.id) }) { location = it }
-            OutlinedTextField(notes, { if (it.length <= 4000) notes = it }, label = { Text("Kommentar") })
+            SelectField(Words.LOCATION(), location, data.locations.map { it.id to data.locationName(it.id) }) { location = it }
+            OutlinedTextField(notes, { if (it.length <= 4000) notes = it }, label = { Text(Words.NOTE()) })
         }
-    }, confirmButton = { TextButton({ model.run("Varene er oppdatert", after = dismiss) {
+    }, confirmButton = { TextButton({ model.run(Words.ITEMS_UPDATED(), after = dismiss) {
         model.repo.editBatch(batch.copy(quantity = requireNotNull(count.toIntOrNull()), dateKind = kind,
             dateEpochDay = DateEntry.parse(dateText), locationId = location, notes = notes))
-    } }, enabled = !model.busy && (count.toIntOrNull() ?: 0) in 1..StockRules.MAX_QUANTITY && runCatching { DateEntry.parse(dateText) }.isSuccess) { Text("Lagre") } },
-        dismissButton = { TextButton(dismiss, enabled = !model.busy) { Text("Avbryt") } })
+    } }, enabled = !model.busy && (count.toIntOrNull() ?: 0) in 1..StockRules.MAX_QUANTITY && runCatching { DateEntry.parse(dateText) }.isSuccess) { Text(Words.SAVE()) } },
+        dismissButton = { TextButton(dismiss, enabled = !model.busy) { Text(Words.CANCEL()) } })
 }

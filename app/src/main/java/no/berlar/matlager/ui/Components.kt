@@ -1,5 +1,7 @@
 package no.berlar.matlager.ui
 
+import no.berlar.matlager.language.*
+
 import android.app.DatePickerDialog
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
@@ -29,12 +31,12 @@ import coil.compose.AsyncImage
 import no.berlar.matlager.data.*
 import java.time.LocalDate
 
-fun formattedDate(day: Long?) = if (day == null) "Uten dato" else DateEntry.format(day)
+fun formattedDate(day: Long?) = if (day == null) Words.NO_DATE() else DateEntry.format(day)
 
 @Composable fun ProductImage(product: Product?, model: MatlagerViewModel, modifier: Modifier = Modifier, imageName: String? = product?.imageFile) {
     Box(modifier.size(64.dp).clip(RoundedCornerShape(16.dp)).background(MaterialTheme.colorScheme.surfaceVariant), contentAlignment = Alignment.Center) {
         Icon(Icons.Outlined.Inventory2, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-        if (imageName != null) AsyncImage(model.photos.file(imageName), contentDescription = product?.name ?: "Produktbilde",
+        if (imageName != null) AsyncImage(model.photos.file(imageName), contentDescription = product?.name ?: Words.PRODUCT_PHOTO(),
             contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
     }
 }
@@ -48,7 +50,7 @@ fun formattedDate(day: Long?) = if (day == null) "Uten dato" else DateEntry.form
         else -> Color(0xFFD8EDD5) to Color(0xFF234C2C)
     }
     Surface(color = background, contentColor = foreground, shape = RoundedCornerShape(8.dp)) {
-        Text(if (delta == null) "Uten dato" else "${DateKind.parse(batch.dateKind).label} ${formattedDate(batch.dateEpochDay)}",
+        Text(if (delta == null) Words.NO_DATE() else "${DateKind.parse(batch.dateKind).displayLabel} ${formattedDate(batch.dateEpochDay)}",
             Modifier.padding(horizontal = 10.dp, vertical = 6.dp), style = MaterialTheme.typography.labelMedium)
     }
 }
@@ -69,7 +71,7 @@ fun formattedDate(day: Long?) = if (day == null) "Uten dato" else DateEntry.form
         Text(label, style = MaterialTheme.typography.labelLarge)
         Box {
             OutlinedButton({ expanded = true }, Modifier.fillMaxWidth().heightIn(min = 54.dp)) {
-                Text(options.firstOrNull { it.first == selected }?.second ?: "Velg …", Modifier.weight(1f))
+                Text(options.firstOrNull { it.first == selected }?.second ?: Words.CHOOSE(), Modifier.weight(1f))
                 Icon(Icons.Outlined.ExpandMore, null)
             }
             DropdownMenu(expanded, { expanded = false }, Modifier.heightIn(max = 340.dp)) {
@@ -115,12 +117,12 @@ private val DateSeparators = VisualTransformation { text ->
             }
         },
             Modifier.fillMaxWidth().onFocusChanged { focused = it.isFocused },
-            label = { Text("Dato (valgfritt)") }, placeholder = { Text("DD.MM.ÅÅ") },
+            label = { Text(Words.DATE_OPTIONAL()) }, placeholder = { Text(Words.DD_MM_YY()) },
             singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
             visualTransformation = DateSeparators,
             isError = showError,
-            supportingText = { Text(if (showError) parsed.exceptionOrNull()?.message.orEmpty() else "La feltet stå tomt for å legge til uten dato.") },
-            trailingIcon = { if (value.isNotEmpty()) IconButton({ onChange("") }) { Icon(Icons.Outlined.Close, "Fjern dato") } })
+            supportingText = { Text(if (showError) parsed.exceptionOrNull()?.message.orEmpty() else Words.LEAVE_BLANK_TO_ADD_WITHOUT_A()) },
+            trailingIcon = { if (value.isNotEmpty()) IconButton({ onChange("") }) { Icon(Icons.Outlined.Close, Words.CLEAR_DATE()) } })
         OutlinedButton(onClick = {
         finish()
         val initial = parsed.getOrNull()?.let(LocalDate::ofEpochDay) ?: LocalDate.now()
@@ -131,12 +133,12 @@ private val DateSeparators = VisualTransformation { text ->
             }.show()
         }, modifier = Modifier.align(Alignment.End).heightIn(min = 48.dp)) {
         Icon(Icons.Outlined.CalendarMonth, null); Spacer(Modifier.width(8.dp))
-        Text("Kalender")
+        Text(Words.CALENDAR())
         }
     }
 }
 
-@Composable fun ConfirmDialog(title: String, text: String, confirm: String = "Bekreft", dismiss: () -> Unit, action: () -> Unit) {
+@Composable fun ConfirmDialog(title: String, text: String, confirm: String = Words.CONFIRM(), dismiss: () -> Unit, action: () -> Unit) {
     AlertDialog(onDismissRequest = dismiss, title = { Text(title) }, text = { Text(text) },
-        confirmButton = { TextButton(action) { Text(confirm) } }, dismissButton = { TextButton(dismiss) { Text("Avbryt") } })
+        confirmButton = { TextButton(action) { Text(confirm) } }, dismissButton = { TextButton(dismiss) { Text(Words.CANCEL()) } })
 }

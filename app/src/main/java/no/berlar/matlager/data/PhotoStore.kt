@@ -1,5 +1,7 @@
 package no.berlar.matlager.data
 
+import no.berlar.matlager.language.*
+
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
@@ -21,12 +23,12 @@ class PhotoStore(private val context: Context) {
     fun import(uri: Uri): String {
         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
         requireNotNull(context.contentResolver.openInputStream(uri)).use { BitmapFactory.decodeStream(it, null, bounds) }
-        require(bounds.outWidth > 0 && bounds.outHeight > 0) { "Kunne ikke lese bildet." }
+        require(bounds.outWidth > 0 && bounds.outHeight > 0) { Words.COULD_NOT_READ_PHOTO() }
         var sample = 1
         while (maxOf(bounds.outWidth, bounds.outHeight) / sample > 1600) sample *= 2
         val options = BitmapFactory.Options().apply { inSampleSize = sample }
         val decoded = requireNotNull(context.contentResolver.openInputStream(uri)).use {
-            requireNotNull(BitmapFactory.decodeStream(it, null, options)) { "Kunne ikke åpne bildet." }
+            requireNotNull(BitmapFactory.decodeStream(it, null, options)) { Words.COULD_NOT_OPEN_PHOTO() }
         }
         val orientation = context.contentResolver.openInputStream(uri)?.use {
             runCatching { ExifInterface(it).getAttributeInt(ExifInterface.TAG_ORIENTATION, ExifInterface.ORIENTATION_NORMAL) }.getOrDefault(1)
@@ -45,7 +47,7 @@ class PhotoStore(private val context: Context) {
         val bitmap = if (matrix.isIdentity) decoded else Bitmap.createBitmap(decoded, 0, 0, decoded.width, decoded.height, matrix, true)
         val name = "${newId()}.jpg"
         try {
-            File(directory, name).outputStream().use { require(bitmap.compress(Bitmap.CompressFormat.JPEG, 88, it)) { "Kunne ikke lagre bildet." } }
+            File(directory, name).outputStream().use { require(bitmap.compress(Bitmap.CompressFormat.JPEG, 88, it)) { Words.COULD_NOT_SAVE_PHOTO() } }
         } catch (e: Exception) { File(directory, name).delete(); throw e }
         finally { if (bitmap !== decoded) decoded.recycle(); bitmap.recycle() }
         return name

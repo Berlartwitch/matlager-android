@@ -4,6 +4,7 @@ Android-prosjektet ligger i roten. iPhone- og iPad-versjonen ligger i [ios](ios/
 
 | Versjon | Kilde | Innhold |
 | --- | --- | --- |
+| 1.8 beta | [Android](https://github.com/Berlartwitch/matlager-android/tree/beta/1.8) | Norsk bokmål, engelsk, svensk og dansk. |
 | 1.7 beta | [Android](https://github.com/Berlartwitch/matlager-android/tree/beta/1.7) | Lokalnett uten internett, QR-kode, bakgrunnssynk og kryptert mellomlagring. |
 | 1.6 familiebeta | [Android](https://github.com/Berlartwitch/matlager-android/tree/beta/1.6) | Godkjenn og fjern telefoner, se hvem som la inn varer, gjenopprett lokale kopier og slett lageret på én telefon. |
 | 1.5 gruppebeta | [Android](https://github.com/Berlartwitch/matlager-android/tree/beta/1.5) | Flere telefoner deler lager over internett. |
@@ -12,6 +13,14 @@ Android-prosjektet ligger i roten. iPhone- og iPad-versjonen ligger i [ios](ios/
 | 1.2.0 | [Hovedgren](https://github.com/Berlartwitch/matlager-android/tree/main) | Automatisk datoformatering på Android og iOS. Tast `121229` for `12.12.29`. |
 | 1.1.0 | [Android](https://github.com/Berlartwitch/matlager-android/tree/v1.1.0) · [iOS](https://github.com/Berlartwitch/matlager-android/tree/v1.1.0-ios/ios) | Valgfri dato, kalender og registrering uten strekkode. |
 | 1.0.0 | [Android](https://github.com/Berlartwitch/matlager-android/tree/v1.0.0) | Første Android-versjon. |
+
+## Språk i Android 1.8
+
+Velg **Innstillinger → Språk / Language**. Norsk bokmål er standard. Velg engelsk, svensk, dansk eller «Følg telefonen». Hvis telefonens språk mangler, brukes norsk. Valget lagres på hver telefon og fungerer uten nett. Påminnelser, deling, hjelpetekster og personvern følger valget. Ved nettoppslag prøver appen produktnavnet på valgt språk først.
+
+Egne navn, kommentarer, datoformat og CSV-format er uendret. 1.8 bruker samme delingsprotokoll som 1.7. Den installeres separat som `no.berlar.matlager.sync18` fordi testversjonene signeres hver for seg.
+
+**Flytting fra 1.7** Lagre en ZIP utenfor appen først. Gjenopprett den i 1.8 og kontroller varene før du eventuelt fjerner den gamle appen. Ved flytting av en hel gruppe bør alle synke ferdig først. Gjenopprett én kopi hos eieren, opprett en ny gruppe og inviter resten til det tomme lageret i 1.8. Velg bakgrunnssynk på nytt på hver telefon.
 
 ## Android
 

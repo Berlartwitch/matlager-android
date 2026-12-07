@@ -1,5 +1,7 @@
 package no.berlar.matlager.ui
 
+import no.berlar.matlager.language.*
+
 import android.Manifest
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
@@ -35,11 +37,11 @@ internal fun parseInvitation(raw:String):Pair<String,String> {
 
 @Composable internal fun ShowInvitation(code:String,address:String) {
     var show by remember { mutableStateOf(false) }
-    OutlinedButton({ show=!show }) { Text(if (show) "Skjul QR-kode" else "Vis QR-kode") }
+    OutlinedButton({ show=!show }) { Text(if (show) Words.HIDE_QR_CODE() else Words.SHOW_QR_CODE()) }
     if (show) {
         val image=remember(code,address) { invitationBitmap(code,address).asImageBitmap() }
-        Image(image,"Privat invitasjon til lageret",Modifier.fillMaxWidth().aspectRatio(1f))
-        Text("På den andre telefonen velger du Bruk en kode og deretter Skann QR-kode. Dette fungerer også uten internett.")
+        Image(image,Words.PRIVATE_INVENTORY_INVITATION(),Modifier.fillMaxWidth().aspectRatio(1f))
+        Text(Words.QR_HELP())
     }
 }
 
@@ -49,17 +51,17 @@ internal fun parseInvitation(raw:String):Pair<String,String> {
     var error by remember { mutableStateOf("") }
     val permission=rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { ok ->
         scanning=ok
-        if (!ok) error="Gi kameratilgang eller lim inn koden."
+        if (!ok) error=Words.ALLOW_CAMERA_ACCESS_OR_PASTE_THE()
     }
     OutlinedButton({
         error=""
         if (scanning) scanning=false
         else if (ContextCompat.checkSelfPermission(context,Manifest.permission.CAMERA)==PackageManager.PERMISSION_GRANTED) scanning=true
         else permission.launch(Manifest.permission.CAMERA)
-    }) { Text(if (scanning) "Lukk kamera" else "Skann QR-kode") }
+    }) { Text(if (scanning) Words.CLOSE_CAMERA() else Words.SCAN_QR_CODE()) }
     if (scanning) CameraPreview(Modifier.fillMaxWidth().height(280.dp),qr=true) { value ->
         val invitation=runCatching { parseInvitation(value) }.getOrNull()
-        if (invitation==null) { error="Bruk QR-koden som vises hos eieren."; false }
+        if (invitation==null) { error=Words.USE_THE_QR_CODE_ON_THE(); false }
         else { error=""; scanning=false; accept(invitation.first,invitation.second); true }
     }
     if (error.isNotBlank()) Text(error)

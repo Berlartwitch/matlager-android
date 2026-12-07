@@ -1,5 +1,7 @@
 package no.berlar.matlager.data
 
+import no.berlar.matlager.language.*
+
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -28,7 +30,7 @@ object InventoryJson {
 
     fun decode(text: String): Inventory {
         val json = JSONObject(text)
-        require(json.getString("format") == "matlager" && json.getInt("version") in 1..2) { "Ukjent sikkerhetskopiversjon." }
+        require(json.getString("format") == "matlager" && json.getInt("version") in 1..2) { Words.UNKNOWN_BACKUP_VERSION() }
         val settings = json.getJSONObject("settings")
         val data = Inventory(
             json.getJSONArray("areas").mapObjects { Area(it.getString("id"), it.getString("name")) },
@@ -49,26 +51,26 @@ object InventoryJson {
     }
 
     fun validate(data: Inventory) {
-        fun unique(ids: List<String>) { require(ids.distinct().size == ids.size && ids.all { it.matches(Regex("[A-Za-z0-9_-]{1,100}")) }) { "Duplikate eller ugyldige ID-er." } }
+        fun unique(ids: List<String>) { require(ids.distinct().size == ids.size && ids.all { it.matches(Regex("[A-Za-z0-9_-]{1,100}")) }) { Words.DUPLICATE_OR_INVALID_IDS() } }
         unique(data.areas.map { it.id }); unique(data.locations.map { it.id }); unique(data.products.map { it.id }); unique(data.batches.map { it.id })
         unique(data.seenBatchIds)
-        data.products.mapNotNull { it.barcode }.let { codes -> require(codes.distinct().size == codes.size) { "Duplikate strekkoder." } }
-        require(data.areas.map { it.name.lowercase() }.distinct().size == data.areas.size) { "Duplikate områder." }
-        require(data.locations.map { it.areaId to it.name.lowercase() }.distinct().size == data.locations.size) { "Duplikate hyller." }
+        data.products.mapNotNull { it.barcode }.let { codes -> require(codes.distinct().size == codes.size) { Words.DUPLICATE_BARCODES() } }
+        require(data.areas.map { it.name.lowercase() }.distinct().size == data.areas.size) { Words.DUPLICATE_AREAS() }
+        require(data.locations.map { it.areaId to it.name.lowercase() }.distinct().size == data.locations.size) { Words.DUPLICATE_SHELVES() }
         val areaIds = data.areas.map { it.id }.toSet()
         val locationIds = data.locations.map { it.id }.toSet()
         val productIds = data.products.map { it.id }.toSet()
         data.areas.forEach { StockRules.name(it.name) }
-        data.locations.forEach { StockRules.name(it.name); require(it.areaId in areaIds) { "En hylle mangler område." } }
+        data.locations.forEach { StockRules.name(it.name); require(it.areaId in areaIds) { Words.A_SHELF_HAS_NO_AREA() } }
         data.products.forEach {
-            StockRules.name(it.name); it.barcode?.let { code -> require(StockRules.barcode(code) == code) { "Ugyldig strekkode." } }
+            StockRules.name(it.name); it.barcode?.let { code -> require(StockRules.barcode(code) == code) { Words.INVALID_BARCODE() } }
             DateKind.parse(it.defaultDateKind)
             require(it.preferredLocationId == null || it.preferredLocationId in locationIds)
-            require(it.imageFile == null || it.imageFile.matches(Regex("[a-zA-Z0-9_-]{1,100}\\.jpg"))) { "Ugyldig bildefil." }
+            require(it.imageFile == null || it.imageFile.matches(Regex("[a-zA-Z0-9_-]{1,100}\\.jpg"))) { Words.INVALID_PHOTO_FILE() }
         }
         data.batches.forEach {
             StockRules.quantity(it.quantity); StockRules.date(it.dateEpochDay); DateKind.parse(it.dateKind)
-            require(it.productId in productIds && it.locationId in locationIds) { "En vare mangler produkt eller lagerplass." }
+            require(it.productId in productIds && it.locationId in locationIds) { Words.AN_ITEM_HAS_NO_PRODUCT_OR() }
             require(it.addedBy == null || (it.addedBy.length in 1..40 && it.addedBy.none { c -> c.isISOControl() }))
             require(it.notes.length <= 4000 && it.createdAt >= 0)
         }

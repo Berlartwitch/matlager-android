@@ -1,5 +1,7 @@
 package no.berlar.matlager.data
 
+import no.berlar.matlager.language.*
+
 import androidx.room.withTransaction
 import android.content.Context
 import android.net.Uri
@@ -19,7 +21,7 @@ class BackupService(private val context: Context, private val repository: Invent
 
     suspend fun exportCsv(uri: Uri) = repository.mutex.withLock {
         val content = CsvCodec.encode(repository.dao.snapshot())
-        requireNotNull(resolver.openOutputStream(uri, "wt")) { "Kunne ikke åpne filen." }.use { it.write(content.toByteArray(Charsets.UTF_8)) }
+        requireNotNull(resolver.openOutputStream(uri, "wt")) { Words.COULD_NOT_OPEN_THE_FILE() }.use { it.write(content.toByteArray(Charsets.UTF_8)) }
     }
 
     fun readCsv(uri: Uri): List<CsvStock> = requireNotNull(resolver.openInputStream(uri)).use {
@@ -38,7 +40,7 @@ class BackupService(private val context: Context, private val repository: Invent
                 val old = dao.batch(id)
                 val oldProduct = old?.let { dao.product(it.productId) }
                 require(old == null || if (row.barcode != null) oldProduct?.barcode == row.barcode
-                    else oldProduct?.id == row.productId && oldProduct?.barcode == null) { "En varegruppe-ID tilhører et annet produkt. Importen ble avbrutt." }
+                    else oldProduct?.id == row.productId && oldProduct?.barcode == null) { Words.BATCH_ID_CONFLICT() }
                 skipped++
                 continue
             }
@@ -47,7 +49,7 @@ class BackupService(private val context: Context, private val repository: Invent
             val location = dao.locations().firstOrNull { it.areaId == area.id && it.name.equals(row.shelf, true) }
                 ?: Location(areaId = area.id, name = row.shelf).also { dao.insertLocation(it) }
             val existing = if (row.barcode != null) dao.productByBarcode(row.barcode) else row.productId?.let { dao.product(it) }
-            require(existing == null || existing.barcode == row.barcode) { "Produkt-ID-en tilhører en annen strekkode." }
+            require(existing == null || existing.barcode == row.barcode) { Words.THIS_PRODUCT_ID_BELONGS_TO_A() }
             val product = existing ?: Product(id = row.productId ?: newId(), barcode = row.barcode, name = row.name, defaultDateKind = row.kind.name,
                 preferredLocationId = location.id).also { dao.insertProduct(it) }
             // Same exported stock under a changed/missing ID must not be counted a second time.
@@ -73,7 +75,7 @@ class BackupService(private val context: Context, private val repository: Invent
                 val undoProducts = inventory.undo?.let { InventoryJson.decode(it.payload).products }.orEmpty()
                 (inventory.products + undoProducts).mapNotNull { it.imageFile }.distinct().forEach { name ->
                     val file = requireNotNull(photos.file(name))
-                    require(file.isFile) { "Produktbildet $name mangler. Sikkerhetskopien ble ikke fullført." }
+                    require(file.isFile) { Words.BACKUP_MISSING_PHOTO(name) }
                     zip.putNextEntry(ZipEntry("images/$name")); file.inputStream().use { it.copyTo(zip) }; zip.closeEntry()
                 }
             }
@@ -87,11 +89,11 @@ class BackupService(private val context: Context, private val repository: Invent
                 while (true) {
                     val entry = zip.nextEntry ?: break
                     val name = entry.name
-                    require(!entry.isDirectory && names.add(name) && names.size <= 15000) { "Ugyldig sikkerhetskopi." }
-                    require(name == "inventory.json" || name.matches(Regex("images/[a-zA-Z0-9_-]{1,100}\\.jpg"))) { "Ugyldig fil i sikkerhetskopien." }
+                    require(!entry.isDirectory && names.add(name) && names.size <= 15000) { Words.INVALID_BACKUP() }
+                    require(name == "inventory.json" || name.matches(Regex("images/[a-zA-Z0-9_-]{1,100}\\.jpg"))) { Words.INVALID_FILE_IN_BACKUP() }
                     val bytes = readLimited(zip, if (name == "inventory.json") 20_000_000 else 8_000_000)
                     total += bytes.size
-                    require(total <= 300_000_000L) { "Sikkerhetskopien er for stor (maks 300 MB utpakket)." }
+                    require(total <= 300_000_000L) { Words.BACKUP_EXCEEDS_300_MB_UNPACKED() }
                     val destination = File(directory, name)
                     destination.parentFile?.mkdirs(); destination.writeBytes(bytes)
                     zip.closeEntry()
@@ -100,7 +102,7 @@ class BackupService(private val context: Context, private val repository: Invent
             val data = InventoryJson.decode(File(directory, "inventory.json").readText(Charsets.UTF_8))
             val undoProducts = data.undo?.let { InventoryJson.decode(it.payload).products }.orEmpty()
             (data.products + undoProducts).mapNotNull { it.imageFile }.forEach {
-                require(File(directory, "images/$it").isFile) { "Sikkerhetskopien mangler et produktbilde." }
+                require(File(directory, "images/$it").isFile) { Words.A_PRODUCT_PHOTO_IS_MISSING_FROM() }
             }
             return PreparedRestore(directory, data)
         } catch (e: Exception) { directory.deleteRecursively(); throw e }
@@ -110,7 +112,7 @@ class BackupService(private val context: Context, private val repository: Invent
         val copied = mutableListOf<File>()
         try {
             repository.write {
-                require(repository.dao.syncSession() == null) { "Avslutt deling før du gjenoppretter. Det beskytter de andres lager." }
+                require(repository.dao.syncSession() == null) { Words.STOP_BEFORE_RESTORE() }
                 val mapping = mutableMapOf<String, String>()
                 File(prepared.directory, "images").listFiles().orEmpty().forEach { source ->
                     val name = "${newId()}.jpg"; mapping[source.name] = name
@@ -131,7 +133,7 @@ class BackupService(private val context: Context, private val repository: Invent
     }
 
     private val folder get() = File(context.filesDir,"automatic")
-    val notice = kotlinx.coroutines.flow.MutableStateFlow("")
+    val notice = kotlinx.coroutines.flow.MutableStateFlow(Notice())
     val copies = kotlinx.coroutines.flow.MutableStateFlow<List<File>>(emptyList())
     private fun saved() = folder.listFiles().orEmpty().filter { it.isFile && it.extension=="zip" }.sortedByDescending { it.lastModified() }
     fun refresh() { copies.value = saved() }
@@ -142,10 +144,10 @@ class BackupService(private val context: Context, private val repository: Invent
         val temp = File(folder,"next.part")
         try {
             temp.outputStream().buffered().use { writeZip(data,it) }
-            check(temp.renameTo(File(folder,"$label.zip"))) { "Kunne ikke lagre lokal kopi." }
+            check(temp.renameTo(File(folder,"$label.zip"))) { Words.COULD_NOT_SAVE_A_LOCAL_BACKUP() }
             saved().filter { it.name.startsWith("Dag-") }.drop(7).forEach { it.delete() }
             refresh()
-            notice.value = ""
+            notice.value = Notice()
         } finally { temp.delete() }
     }
     suspend fun automatic() = repository.mutex.withLock {
@@ -172,14 +174,14 @@ class BackupService(private val context: Context, private val repository: Invent
         val failed = targets.filter { it.exists() && !it.deleteRecursively() }
         photos.directory.mkdirs()
         refresh()
-        notice.value = if (failed.isEmpty()) "" else "Lageret er tømt, men enkelte lokale filer kunne ikke fjernes."
+        notice.value = if (failed.isEmpty()) Notice() else Words.CLEAR_PARTIAL.notice()
     }
 
     private fun readLimited(input: InputStream, limit: Int): ByteArray {
         val output = java.io.ByteArrayOutputStream(); val buffer = ByteArray(8192); var total = 0
         while (true) {
             val size = input.read(buffer); if (size < 0) break
-            total += size; require(total <= limit) { "Filen er større enn tillatt." }; output.write(buffer, 0, size)
+            total += size; require(total <= limit) { Words.FILE_TOO_LARGE() }; output.write(buffer, 0, size)
         }
         return output.toByteArray()
     }

@@ -1,4 +1,4 @@
-Matlager 1.7 · Personvern i prøveversjonen
+Matlager 1.8 · Personvern i prøveversjonen
 7. desember 2026
 
 Du trenger ingen konto. Lager, bilder, visningsnavn, innstillinger og automatiske kopier ligger i appen på telefonen. Kameraet brukes til strekkoder, invitasjoner og produktbilder. QR-koden lages på telefonen og kan inneholde eierens lokale nettverksadresse. Selve skanningen skjer på telefonen. Google ML Kit kan sende tekniske bruks- og feildata når nett er tilgjengelig.

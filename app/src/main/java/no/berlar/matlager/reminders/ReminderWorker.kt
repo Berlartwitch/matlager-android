@@ -1,5 +1,7 @@
 package no.berlar.matlager.reminders
 
+import no.berlar.matlager.language.*
+
 import android.Manifest
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -29,18 +31,18 @@ class ReminderWorker(context: Context, params: WorkerParameters) : CoroutineWork
             val inventory = app.repository.dao.snapshot()
             val due = inventory.batches.filter { settings.shouldNotify(it, today) }
             val manager = app.getSystemService(NotificationManager::class.java)
-            manager.createNotificationChannel(NotificationChannel(CHANNEL, "Holdbarhet", NotificationManager.IMPORTANCE_DEFAULT))
+            manager.createNotificationChannel(NotificationChannel(CHANNEL, Words.EXPIRY_REMINDERS(), NotificationManager.IMPORTANCE_DEFAULT))
             if (due.isEmpty()) { manager.cancel(110); return Result.success() }
             val intent = Intent(app, MainActivity::class.java).putExtra("show_expiry", true)
             val pending = PendingIntent.getActivity(app, 110, intent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
             val count = due.sumOf { it.quantity.toLong() }
             val summary = due.sortedBy { it.dateEpochDay }.take(5).joinToString("\n") { batch ->
                 val product = inventory.products.first { it.id == batch.productId }
-                "${product.name}: ${DateKind.parse(batch.dateKind).label.lowercase()} ${LocalDate.ofEpochDay(requireNotNull(batch.dateEpochDay))}"
+                "${product.name}: ${DateKind.parse(batch.dateKind).displayLabel.lowercase()} ${LocalDate.ofEpochDay(requireNotNull(batch.dateEpochDay))}"
             }
             manager.notify(110, NotificationCompat.Builder(app, CHANNEL).setSmallIcon(R.drawable.ic_matlager)
-                .setContentTitle("$count varer bør sjekkes")
-                .setContentText("Se varer med passert dato eller dato innen ${settings.warningDays} dager.")
+                .setContentTitle(if (count == 1L) Words.ONE_REMINDER() else Words.REMINDER_TITLE(count))
+                .setContentText(if (settings.warningDays == 1) Words.ONE_DAY_BODY() else Words.REMINDER_BODY(settings.warningDays))
                 .setStyle(NotificationCompat.BigTextStyle().bigText(summary)).setContentIntent(pending).setAutoCancel(true).build())
             Result.success()
         } catch (e: kotlinx.coroutines.CancellationException) { throw e }

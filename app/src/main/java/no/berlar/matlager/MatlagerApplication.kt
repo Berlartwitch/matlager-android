@@ -1,5 +1,7 @@
 package no.berlar.matlager
 
+import no.berlar.matlager.language.*
+
 import android.app.Application
 import androidx.room.Room
 import kotlinx.coroutines.*
@@ -14,8 +16,14 @@ class MatlagerApplication : Application() {
     val backup by lazy { BackupService(this, repository, photos) }
     val sharing by lazy { no.berlar.matlager.sync.StockSharing(this) }
     val sync by lazy { no.berlar.matlager.sync.SyncRuntime(this) }
+    override fun onConfigurationChanged(newConfig: android.content.res.Configuration) {
+        super.onConfigurationChanged(newConfig)
+        AppLanguage.refresh(this)
+    }
+
     override fun onCreate() {
         super.onCreate()
+        AppLanguage.refresh(this)
         sync.start()
         CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
             backup.refresh()
@@ -23,7 +31,7 @@ class MatlagerApplication : Application() {
             repository.inventory.distinctUntilChanged().conflate().collect {
                 try { backup.automatic() }
                 catch (e: CancellationException) { throw e }
-                catch (e: Exception) { backup.notice.value = "Automatisk kopi mislyktes. Sjekk ledig plass og lag en manuell kopi." }
+                catch (e: Exception) { backup.notice.value = Words.BACKUP_FAILED.notice() }
                 delay(3000)
             }
         }

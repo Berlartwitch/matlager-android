@@ -1,5 +1,7 @@
 package no.berlar.matlager.ui
 
+import no.berlar.matlager.language.*
+
 import android.app.Application
 import android.net.Uri
 import androidx.compose.runtime.*
@@ -41,7 +43,7 @@ class MatlagerViewModel(application: Application) : AndroidViewModel(application
     init {
         viewModelScope.launch {
             try { repo.inventory.collect { _inventory.value = it; ready = true } }
-            catch (e: Exception) { ready = true; notify("Kunne ikke åpne matlageret. ${e.message.orEmpty()}") }
+            catch (e: Exception) { ready = true; notify(Words.COULD_NOT_OPEN_INVENTORY(e.message.orEmpty())) }
         }
     }
 
@@ -61,7 +63,7 @@ class MatlagerViewModel(application: Application) : AndroidViewModel(application
                 if (message != null) notify(message)
                 after()
             } catch (e: CancellationException) { throw e }
-            catch (e: Exception) { notify(e.message?.takeIf { it.isNotBlank() } ?: "Handlingen kunne ikke fullføres. Prøv igjen.") }
+            catch (e: Exception) { notify(e.message?.takeIf { it.isNotBlank() } ?: Words.COULD_NOT_COMPLETE_THE_ACTION_TRY()) }
             finally { busy = false }
         }
     }
@@ -69,7 +71,7 @@ class MatlagerViewModel(application: Application) : AndroidViewModel(application
     fun acceptBarcode(raw: String, takeOut: Boolean): Boolean {
         val code = try { StockRules.barcode(raw) } catch (e: Exception) { notify(e.message.orEmpty()); return false }
         val product = inventory.value.products.firstOrNull { it.barcode == code }
-        if (takeOut && product == null) { notify("Denne varen er ikke registrert ennå."); return false }
+        if (takeOut && product == null) { notify(Words.THIS_ITEM_HAS_NOT_BEEN_REGISTERED()); return false }
         // Replace the scanner, so Back never reopens a live scanner accidentally.
         page = if (takeOut) Page.Detail(requireNotNull(product).id, true) else Page.Add(code)
         return true
@@ -79,7 +81,7 @@ class MatlagerViewModel(application: Application) : AndroidViewModel(application
 
     fun save(code: String?, name: String, image: String?, kind: DateKind, location: String, date: Long?, count: Int, notes: String, productId: String? = null, author: String? = null) {
         var id: String? = null
-        run("Varen er lagt til", after = { page = Page.Detail(requireNotNull(id)) }) {
+        run(Words.ITEM_ADDED(), after = { page = Page.Detail(requireNotNull(id)) }) {
             id = repo.saveProductAndBatch(code, name, image, kind, location, date, count, notes, productId, author)
         }
     }
@@ -97,7 +99,7 @@ class MatlagerViewModel(application: Application) : AndroidViewModel(application
     fun confirmCsv() {
         val rows = pendingCsv ?: return
         var result: ImportResult? = null
-        run(after = { pendingCsv = null; result?.let { notify("${it.added} varegrupper importert. ${it.skipped} duplikater hoppet over.") } }) {
+        run(after = { pendingCsv = null; result?.let { notify(Words.IMPORT_RESULT(it.added, it.skipped)) } }) {
             result = app.backup.importCsv(rows)
         }
     }
@@ -112,7 +114,7 @@ class MatlagerViewModel(application: Application) : AndroidViewModel(application
     }
     fun confirmRestore() {
         val prepared = pendingRestore ?: return
-        run("Sikkerhetskopien er gjenopprettet", after = { pendingRestore = null; home() }) {
+        run(Words.BACKUP_RESTORED(), after = { pendingRestore = null; home() }) {
             try { app.backup.restore(prepared) }
             catch (e: Exception) { withContext(Dispatchers.Main) { pendingRestore = null }; throw e }
         }

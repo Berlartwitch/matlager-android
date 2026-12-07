@@ -1,5 +1,7 @@
 package no.berlar.matlager.data
 
+import no.berlar.matlager.language.*
+
 import java.time.LocalDate
 
 data class CsvStock(val batchId: String, val barcode: String?, val name: String, val quantity: Int,
@@ -30,9 +32,9 @@ object CsvCodec {
     }
 
     fun decode(text: String): List<CsvStock> {
-        require(text.length <= 10_000_000) { "CSV-filen er for stor (maks 10 MB)." }
+        require(text.length <= 10_000_000) { Words.CSV_EXCEEDS_10_MB() }
         val rows = parse(text.removePrefix("\uFEFF"))
-        require(rows.isNotEmpty() && rows.first() in listOf(columns, previous, legacyColumns)) { "Bruk CSV-formatet fra Matlager. Kolonneoverskriftene stemmer ikke." }
+        require(rows.isNotEmpty() && rows.first() in listOf(columns, previous, legacyColumns)) { Words.CSV_HEADER_ERROR() }
         val result = rows.drop(1).filterNot { it.all(String::isBlank) }.mapIndexed { index, row ->
             try {
                 require(row.size == rows.first().size)
@@ -44,13 +46,13 @@ object CsvCodec {
                 val code = unsafe(row[1]).takeIf(String::isNotBlank)?.let(StockRules::barcode)
                 val productId = row.getOrNull(10)?.takeIf(String::isNotBlank)
                 require(productId == null || productId.matches(Regex("[A-Za-z0-9_-]{1,100}")))
-                require(code != null || productId != null) { "Varer uten strekkode må ha produkt_id fra Matlager-eksporten." }
+                require(code != null || productId != null) { Words.CSV_PRODUCT_ID_REQUIRED() }
                 CsvStock(row[0], code, StockRules.name(unsafe(row[2])), quantity,
                     DateKind.parse(row[4]), date, StockRules.name(unsafe(row[6])), StockRules.name(unsafe(row[7])), notes, createdAt, productId,
                     row.getOrNull(11)?.let(::unsafe)?.takeIf { it.isNotBlank() }?.also { require(it.length <= 40 && it.none { c -> c.isISOControl() }) })
-            } catch (e: Exception) { throw IllegalArgumentException("Ugyldig innhold på CSV-rad ${index + 2}. ${e.message.orEmpty()}") }
+            } catch (e: Exception) { throw IllegalArgumentException(Words.CSV_ROW_ERROR(index + 2, e.message.orEmpty())) }
         }
-        require(result.map { it.batchId }.filter(String::isNotEmpty).let { it.distinct().size == it.size }) { "CSV-filen har duplikate varegruppe-ID-er." }
+        require(result.map { it.batchId }.filter(String::isNotEmpty).let { it.distinct().size == it.size }) { Words.DUPLICATE_BATCH_IDS_IN_CSV() }
         return result
     }
 
@@ -67,14 +69,14 @@ object CsvCodec {
                 else if (c == '"') { quoted = false; afterQuote = true }
                 else field.append(c)
             } else when (c) {
-                '"' -> { require(field.isEmpty() && !afterQuote) { "Ugyldige anførselstegn i CSV." }; quoted = true }
+                '"' -> { require(field.isEmpty() && !afterQuote) { Words.INVALID_QUOTATION_MARKS_IN_CSV() }; quoted = true }
                 ';' -> endField()
                 '\r', '\n' -> { endRow(); if (c == '\r' && i + 1 < text.length && text[i + 1] == '\n') i++ }
-                else -> { require(!afterQuote) { "Ugyldig tekst etter anførselstegn." }; field.append(c) }
+                else -> { require(!afterQuote) { Words.INVALID_TEXT_AFTER_A_QUOTATION_MARK() }; field.append(c) }
             }
             i++
         }
-        require(!quoted) { "CSV-filen har et uavsluttet tekstfelt." }
+        require(!quoted) { Words.UNCLOSED_TEXT_FIELD_IN_CSV() }
         if (field.isNotEmpty() || row.isNotEmpty() || afterQuote) endRow()
         return rows
     }

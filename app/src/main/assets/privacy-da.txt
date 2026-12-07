@@ -1,0 +1,16 @@
+Matlager 1.8 · Privatliv i betaversionen
+7. december 2026
+
+Du behøver ingen konto. Lager, billeder, visningsnavn, indstillinger og automatiske kopier ligger på telefonen. Kameraet bruges til stregkoder, invitationer og produktbilleder. QR-koden dannes på telefonen og kan indeholde ejerens lokale netværksadresse. Scanning sker på telefonen. Google ML Kit kan sende tekniske brugs- og fejldata, når der er internet.
+
+Ved navnesøgning efter ukendte varer sendes stregkoden til Open Food Facts. Tjenesten ser også din IP-adresse. Du kan bruge appen uden internet og selv skrive navnet.
+
+Deling er frivillig. På lokalnetværket bruger appen en kort gruppeidentifikator til at finde ejerens telefon og sender krypterede data direkte. Kun lokalnetværk slår servertrafik fra for lagersynkronisering. Produktopslag påvirkes ikke.
+
+Du kan slå baggrundssynkronisering til på hver telefon. Ved internetdeling er midlertidig lagring slået til som standard. Serveren bedes gemme krypterede opdateringer i op til 24 timer pr. afsendelse. En ny afsendelse starter en ny periode. Vi kan ikke garantere sletning eller tilgængelighed hos eksterne tjenester. Slå midlertidig lagring fra før deling, hvis du kun vil sende direkte. Tidligere beskeder kan stadig nå frem.
+
+Ejeren godkender telefoner. Medlemmer kan læse og ændre hele lageret og se navne, registreringstid og kontrolkoder. Brugerne vælger selv navne. Oplysninger deles via ejerens telefon. Lager og billeder krypteres på telefonen før afsendelse. EMQX og Eclipse Mosquitto eller ejerens egen server formidler beskederne. Serveren kan se IP-adresse, tidspunkt, beskedstørrelse og kanal. Del koden privat.
+
+Fjernelse af et medlem stopper nye opdateringer. Modtagerne beholder tidligere oplysninger og kopier. Kontakt dem, hvis du ønsker kopier slettet. Vælg Slet lager for at tømme telefonen. Fjern markeringen, hvis lokale sikkerhedskopier også skal slettes. Afinstallation fjerner appens lokale data. Eksporterede ZIP- og CSV-filer skal slettes separat. De er ikke beskyttet med adgangskode.
+
+Spørgsmål om betatesten kan rettes til udvikleren af Matlager via den person, der gav dig testversionen.

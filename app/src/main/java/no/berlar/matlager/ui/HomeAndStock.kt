@@ -1,5 +1,7 @@
 package no.berlar.matlager.ui
 
+import no.berlar.matlager.language.*
+
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
@@ -27,49 +29,49 @@ import java.util.Locale
     val expired = data.batches.filter { it.dateEpochDay?.let { day -> day < today } == true }.sumOf { it.quantity.toLong() }
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
         item {
-            Text("Oversikt i matboden", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
-            Text("Det du har. Der du har det.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(Words.INVENTORY_OVERVIEW(), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
+            Text(Words.WHAT_YOU_HAVE_AND_WHERE_TO(), color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         item {
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                StatCard("Produkter", data.products.size.toLong(), Modifier.weight(1f)) { model.navigate(Page.Stock()) }
-                StatCard("Varer på lager", data.batches.sumOf { it.quantity.toLong() }, Modifier.weight(1f)) { model.navigate(Page.Stock()) }
+                StatCard(Words.PRODUCTS(), data.products.size.toLong(), Modifier.weight(1f)) { model.navigate(Page.Stock()) }
+                StatCard(Words.ITEMS_IN_STOCK(), data.batches.sumOf { it.quantity.toLong() }, Modifier.weight(1f)) { model.navigate(Page.Stock()) }
             }
         }
         item {
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                StatCard("Innen ${data.settings.warningDays} dager", soon, Modifier.weight(1f)) { model.navigate(Page.Dates) }
-                StatCard("Passert dato", expired, Modifier.weight(1f)) { model.navigate(Page.Dates) }
+                StatCard(if (data.settings.warningDays == 1) Words.WITHIN_DAY() else Words.WITHIN_DAYS(data.settings.warningDays), soon, Modifier.weight(1f)) { model.navigate(Page.Dates) }
+                StatCard(Words.PAST_DATE(), expired, Modifier.weight(1f)) { model.navigate(Page.Dates) }
             }
         }
         item {
             Button({ model.navigate(Page.Scan()) }, Modifier.fillMaxWidth().heightIn(min = 76.dp), shape = MaterialTheme.shapes.large) {
                 Icon(Icons.Outlined.QrCodeScanner, null, Modifier.size(30.dp)); Spacer(Modifier.width(14.dp))
-                Text("Legg til vare", style = MaterialTheme.typography.titleLarge)
+                Text(Words.ADD_ITEM(), style = MaterialTheme.typography.titleLarge)
             }
-            TextButton({ model.navigate(Page.Add()) }, Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Legg til uten strekkode") }
+            TextButton({ model.navigate(Page.Add()) }, Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text(Words.ADD_WITHOUT_BARCODE()) }
         }
         item {
             OutlinedButton({ model.navigate(Page.Scan(true)) }, Modifier.fillMaxWidth().heightIn(min = 60.dp)) {
-                Icon(Icons.Outlined.RemoveCircleOutline, null); Spacer(Modifier.width(12.dp)); Text("Ta ut varer")
+                Icon(Icons.Outlined.RemoveCircleOutline, null); Spacer(Modifier.width(12.dp)); Text(Words.TAKE_OUT_ITEMS())
             }
         }
         if (data.undo != null) item {
-            TextButton({ model.run("Uttaket er angret") { model.repo.undoWithdrawal() } }, Modifier.fillMaxWidth()) { Text("Angre siste uttak") }
+            TextButton({ model.run(Words.REMOVAL_UNDONE()) { model.repo.undoWithdrawal() } }, Modifier.fillMaxWidth()) { Text(Words.UNDO_LAST_REMOVAL()) }
         }
         if (data.locations.isEmpty()) item {
             Card {
                 Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("Start med en lagerplass", style = MaterialTheme.typography.titleMedium)
-                    Text("Lag et område, for eksempel Matbod, og gi hyllene navn.")
-                    FilledTonalButton({ model.navigate(Page.Locations) }) { Text("Lag område og hylle") }
+                    Text(Words.START_WITH_A_STORAGE_LOCATION(), style = MaterialTheme.typography.titleMedium)
+                    Text(Words.CREATE_AN_AREA_SUCH_AS_PANTRY())
+                    FilledTonalButton({ model.navigate(Page.Locations) }) { Text(Words.CREATE_AREA_AND_SHELF()) }
                 }
             }
         }
-        item { Shortcut("Se matlager", Icons.Outlined.Inventory2) { model.navigate(Page.Stock()) } }
-        item { Shortcut("Utløpsdatoer", Icons.Outlined.CalendarMonth) { model.navigate(Page.Dates) } }
-        item { Shortcut("Lagerplasser", Icons.Outlined.Storage) { model.navigate(Page.Locations) } }
-        item { Shortcut("Søk", Icons.Outlined.Search) { model.navigate(Page.Stock(focusSearch = true)) } }
+        item { Shortcut(Words.VIEW_INVENTORY(), Icons.Outlined.Inventory2) { model.navigate(Page.Stock()) } }
+        item { Shortcut(Words.EXPIRY_DATES(), Icons.Outlined.CalendarMonth) { model.navigate(Page.Dates) } }
+        item { Shortcut(Words.STORAGE_LOCATIONS(), Icons.Outlined.Storage) { model.navigate(Page.Locations) } }
+        item { Shortcut(Words.SEARCH(), Icons.Outlined.Search) { model.navigate(Page.Stock(focusSearch = true)) } }
     }
 }
 
@@ -97,7 +99,7 @@ import java.util.Locale
     val focus = remember { FocusRequester() }
     LaunchedEffect(Unit) { if (page.focusSearch) focus.requestFocus() }
     val filteredStock = data.batches.filter { location == "all" || it.locationId == location }
-    val collator = remember { Collator.getInstance(Locale.forLanguageTag("nb-NO")) }
+    val collator = remember { Collator.getInstance(Locale.forLanguageTag(Language.current.tag)) }
     val products = data.products.filter { product ->
         val stock = filteredStock.filter { it.productId == product.id }
         val matchesQuery = query.isBlank() || product.name.contains(query, true) || product.barcode.orEmpty().contains(query, true) ||
@@ -114,14 +116,14 @@ import java.util.Locale
         if (compared == 0) collator.compare(a.name, b.name) else compared
     }
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        item { OutlinedTextField(query, { query = it }, Modifier.fillMaxWidth().focusRequester(focus), label = { Text("Søk navn, strekkode eller hylle") },
+        item { OutlinedTextField(query, { query = it }, Modifier.fillMaxWidth().focusRequester(focus), label = { Text(Words.SEARCH_BY_NAME_BARCODE_OR_SHELF()) },
             leadingIcon = { Icon(Icons.Outlined.Search, null) }, singleLine = true) }
-        item { SelectField("Lagerplass", location, listOf("all" to "Alle lagerplasser") + data.locations.map { it.id to data.locationName(it.id) }) { location = it } }
-        item { SelectField("Sorter etter", sort, listOf("name" to "Alfabetisk", "date" to "Nærmeste dato", "place" to "Lagerplass", "count" to "Antall")) { sort = it } }
+        item { SelectField(Words.LOCATION(), location, listOf("all" to Words.ALL_LOCATIONS()) + data.locations.map { it.id to data.locationName(it.id) }) { location = it } }
+        item { SelectField(Words.SORT_BY(), sort, listOf("name" to Words.ALPHABETICAL(), "date" to Words.EARLIEST_DATE(), "place" to Words.LOCATION(), "count" to Words.QUANTITY())) { sort = it } }
         item { Row(verticalAlignment = Alignment.CenterVertically) {
-            Checkbox(showEmpty, { showEmpty = it }); Text("Vis også produkter uten beholdning")
+            Checkbox(showEmpty, { showEmpty = it }); Text(Words.INCLUDE_OUT_OF_STOCK_PRODUCTS())
         } }
-        if (products.isEmpty()) item { EmptyState("Ingen varer her", "Legg til en vare, eller endre søket.", "Legg til vare") { model.navigate(Page.Scan()) } }
+        if (products.isEmpty()) item { EmptyState(Words.NO_ITEMS_HERE(), Words.ADD_AN_ITEM_OR_CHANGE_YOUR(), Words.ADD_ITEM()) { model.navigate(Page.Scan()) } }
         items(products, key = { it.id }) { product ->
             val stock = filteredStock.filter { it.productId == product.id }
             ProductCard(product, stock, data, today, model)
@@ -135,8 +137,8 @@ import java.util.Locale
             ProductImage(product, model)
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text(product.name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                Text("${stock.sumOf { it.quantity.toLong() }} stk", style = MaterialTheme.typography.bodyLarge)
-                Text(stock.map { data.locationName(it.locationId) }.distinct().joinToString(" · ").ifBlank { "Ingen varer på lager" },
+                Text(Words.UNIT_COUNT(stock.sumOf { it.quantity.toLong() }), style = MaterialTheme.typography.bodyLarge)
+                Text(stock.map { data.locationName(it.locationId) }.distinct().joinToString(" · ").ifBlank { Words.NOTHING_IN_STOCK() },
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 stock.minByOrNull { it.dateEpochDay ?: Long.MAX_VALUE }?.let { DateBadge(it, today, data.settings.warningDays) }
             }
@@ -159,22 +161,22 @@ import java.util.Locale
     }.sortedBy { it.dateEpochDay ?: Long.MAX_VALUE }
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         item { Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            listOf("past" to "Passert", "7" to "7 dager", "30" to "30 dager", "good" to "Over 30 dager", "undated" to "Uten dato", "all" to "Alle").forEach { (id, label) ->
+            listOf("past" to Words.PAST(), "7" to Words.DAYS_7_DAYS(), "30" to Words.DAYS_30_DAYS(), "good" to Words.OVER_30_DAYS(), "undated" to Words.NO_DATE(), "all" to Words.ALL()).forEach { (id, label) ->
                 FilterChip(filter == id, { filter = id }, label = { Text(label) })
             }
         } }
-        item { Text("${stock.sumOf { it.quantity.toLong() }} varer · ${stock.size} varegrupper", style = MaterialTheme.typography.titleMedium) }
-        item { Text("Best før gjelder kvalitet. Siste forbruksdag gjelder trygghet. Merkingen vises separat for hver varegruppe.",
+        item { Text(Words.STOCK_SUMMARY(stock.sumOf { it.quantity.toLong() }, stock.size), style = MaterialTheme.typography.titleMedium) }
+        item { Text(Words.BEST_BEFORE_REFERS_TO_QUALITY_USE(),
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
-        if (stock.isEmpty()) item { EmptyState("Ingen varer i dette utvalget", "Velg et annet tidsrom for å se flere varer.") }
+        if (stock.isEmpty()) item { EmptyState(Words.NO_MATCHING_ITEMS(), Words.CHOOSE_ANOTHER_DATE_RANGE_TO_SEE()) }
         items(stock, key = { it.id }) { batch ->
             val product = data.products.first { it.id == batch.productId }
             OutlinedCard(onClick = { model.navigate(Page.Detail(product.id)) }, modifier = Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(product.name, style = MaterialTheme.typography.titleMedium)
                     DateBadge(batch, today, 30)
-                    Text("${batch.quantity} stk · ${data.locationName(batch.locationId)}")
-                    if (batch.dateEpochDay?.let { it < today } == true) Text(if (batch.dateKind == DateKind.USE_BY.name) "Siste forbruksdag er passert" else "Best før-datoen er passert",
+                    Text(Words.QUANTITY_AND_LOCATION(batch.quantity, data.locationName(batch.locationId)))
+                    if (batch.dateEpochDay?.let { it < today } == true) Text(if (batch.dateKind == DateKind.USE_BY.name) Words.PAST_USE_BY_DATE() else Words.PAST_BEST_BEFORE_DATE(),
                         color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.labelLarge)
                 }
             }

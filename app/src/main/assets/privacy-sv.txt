@@ -1,0 +1,16 @@
+Matlager 1.8 · Integritet i betaversionen
+7 december 2026
+
+Du behöver inget konto. Lager, bilder, visningsnamn, inställningar och automatiska kopior finns på telefonen. Kameran används för streckkoder, inbjudningar och produktbilder. QR-koden skapas på telefonen och kan innehålla ägarens lokala nätverksadress. Skanningen sker på telefonen. Google ML Kit kan skicka tekniska användnings- och feldata när internet finns.
+
+Vid namnsökning för okända varor skickas streckkoden till Open Food Facts. Tjänsten ser också din IP-adress. Du kan använda appen utan internet och skriva namnet själv.
+
+Delning är frivillig. I det lokala nätverket använder appen en kort gruppidentifierare för att hitta ägarens telefon och skickar krypterade data direkt. Enbart lokalt nätverk stänger av servertrafik för lagersynk. Produktsökning påverkas inte.
+
+Du kan aktivera bakgrundssynk på varje telefon. Vid internetdelning är mellanlagring aktiverad som standard. Servern ombeds spara krypterade uppdateringar i upp till 24 timmar per sändning. En ny sändning startar en ny period. Vi kan inte garantera radering eller tillgänglighet hos externa tjänster. Stäng av mellanlagring före delning om du bara vill skicka direkt. Tidigare meddelanden kan fortfarande komma fram.
+
+Ägaren godkänner telefoner. Medlemmar kan läsa och ändra hela lagret och se namn, registreringstid och kontrollkoder. Användarna väljer själva namn. Uppgifter delas via ägarens telefon. Lager och bilder krypteras på telefonen innan de skickas. EMQX och Eclipse Mosquitto eller ägarens egen server förmedlar meddelandena. Servern kan se IP-adress, tidpunkt, meddelandestorlek och kanal. Dela koden privat.
+
+Om en medlem tas bort stoppas nya uppdateringar. Mottagarna behåller tidigare uppgifter och kopior. Kontakta dem om du vill att de tar bort kopior. Välj Ta bort lager för att tömma telefonen. Avmarkera alternativet om du även vill ta bort lokala säkerhetskopior. Avinstallation tar bort appens lokala data. Exporterade ZIP- och CSV-filer måste tas bort separat. De är inte lösenordsskyddade.
+
+Vid frågor om betatestet kan du kontakta utvecklaren av Matlager via den som gav dig testversionen.

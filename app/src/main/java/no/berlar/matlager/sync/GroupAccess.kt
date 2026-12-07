@@ -1,5 +1,7 @@
 package no.berlar.matlager.sync
 
+import no.berlar.matlager.language.*
+
 import java.net.URI
 import java.security.*
 import java.security.interfaces.ECPublicKey
@@ -41,13 +43,13 @@ internal object GroupAccess {
     fun invite(keys: JSONObject, relay: String) = validate("ML7."+keys.getString("pub")+"."+enc(random(16))+"."+(if (relay.isBlank()) "default" else enc(relay.trim().toByteArray())))
     fun validate(code: String): String {
         val parts = code.split('.')
-        require(code.length <= 900 && parts.size == 4 && parts[0]=="ML7" && dec(parts[2]).size==16) { "Bruk en ny delingskode fra Matlager 1.7." }
+        require(code.length <= 900 && parts.size == 4 && parts[0]=="ML7" && dec(parts[2]).size==16) { Words.INVALID_INVITE() }
         pub(owner(code))
         val url = relay(code)
         if (url.isNotEmpty()) {
             val u = URI(url)
             require(u.scheme=="wss" && !u.host.isNullOrBlank() && u.userInfo==null && u.fragment==null && u.query==null &&
-                url.length <= 480 && url.all { it.code in 33..126 }) { "Bruk en sikker serveradresse som begynner med wss://" }
+                url.length <= 480 && url.all { it.code in 33..126 }) { Words.USE_A_SECURE_SERVER_ADDRESS_STARTING() }
         }
         return code
     }

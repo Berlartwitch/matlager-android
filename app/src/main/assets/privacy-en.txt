@@ -1,0 +1,16 @@
+Matlager 1.8 · Beta privacy information
+7 December 2026
+
+No account is required. Inventory, photos, display name, settings and automatic backups are stored on your phone. The camera reads barcodes and invitations and takes product photos. Your phone creates the QR code, which can include the owner’s local network address. Scanning happens on the phone. Google ML Kit may send technical usage and error data when online.
+
+Looking up an unknown product sends its barcode to Open Food Facts, which also sees your IP address. You can work offline and enter names yourself.
+
+Sharing is optional. On a local network the app uses a short group identifier to find the owner’s phone and sends encrypted data directly. Local network only disables server traffic for inventory sync. Product lookup is separate.
+
+You can enable background sync on each phone. Internet sharing uses temporary storage by default. Each send asks the server to keep encrypted updates for up to 24 hours. Sending again restarts that period. We cannot guarantee deletion or availability on external services. Turn off temporary storage before sharing for live delivery only. Earlier messages may still arrive.
+
+The owner approves phones. Members can read and edit the whole inventory and see names, entry times and verification codes. Users choose their own names. The owner’s phone forwards updates. Inventory and photos are encrypted on the phone before sending. EMQX and Eclipse Mosquitto, or the owner’s chosen server, relay messages. Servers can see IP addresses, times, message sizes and channels. Share the code privately.
+
+Removing a member stops new updates. Recipients keep previously received data and copies. Contact them to request deletion. Choose Delete inventory to clear this phone. Untick the backup option to delete local backups too. Uninstalling removes local app data. Exported ZIP and CSV files must be deleted separately. They have no password protection.
+
+For beta questions, contact the Matlager developer through the person who gave you the test version.

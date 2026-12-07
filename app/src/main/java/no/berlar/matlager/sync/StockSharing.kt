@@ -1,5 +1,7 @@
 package no.berlar.matlager.sync
 
+import no.berlar.matlager.language.*
+
 import android.os.SystemClock
 import android.util.Base64
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -16,7 +18,7 @@ class StockSharing(private val repo: InventoryRepository, private val photos: Ph
     constructor(app: MatlagerApplication) : this(app.repository, app.photos, File(app.filesDir,"sync-checkpoints"))
     private val dao = repo.dao
     val sessions = dao.observeSync()
-    val status = MutableStateFlow("Venter på andre i gruppen")
+    val status = MutableStateFlow(Words.WAITING_FOR_THE_GROUP.notice())
     private val photoHashes = mutableMapOf<String,String>()
     private data class Contact(val at: Long,val digest: String)
     private val contacts = mutableMapOf<String,Contact>()
@@ -34,7 +36,7 @@ class StockSharing(private val repo: InventoryRepository, private val photos: Ph
     private fun reset() { advertised=""; requestedPhotos.clear(); contacts.clear(); photoHashes.clear() }
 
     suspend fun start(raw: String = "", host: Boolean, relay: String = "") = repo.write {
-        require(dao.syncSession() == null) { "Avslutt eksisterende deling først." }
+        require(dao.syncSession() == null) { Words.STOP_EXISTING_SHARING_FIRST() }
         val keys = GroupAccess.generate()
         val code = if (host) GroupAccess.invite(keys,relay) else GroupAccess.validate(raw.trim())
         val device = GroupAccess.id(keys.getString("pub"))
@@ -47,13 +49,13 @@ class StockSharing(private val repo: InventoryRepository, private val photos: Ph
         reset()
         dao.saveAccess(AccessKeys(payload=keys.toString()))
         dao.putSync(SyncSession(code=code,host=host,device=device))
-        status.value = if (host) "Venter på medlemmer" else "Venter på godkjenning fra eieren"
+        status.value = if (host) Words.WAITING_FOR_MEMBERS.notice() else Words.WAITING_FOR_OWNER_APPROVAL.notice()
         code
     }
 
     suspend fun decide(id: String, approve: Boolean) {
         repo.write {
-            require(dao.syncSession()?.host == true) { "Bare eieren kan endre tilgang." }
+            require(dao.syncSession()?.host == true) { Words.ONLY_THE_OWNER_CAN_CHANGE_ACCESS() }
             val k = JSONObject(requireNotNull(dao.access()).payload)
             val peer = GroupAccess.peers(k).getJSONObject(id)
             require(peer.getString("state") in (if (approve) listOf("pending") else listOf("pending","active")))
@@ -63,13 +65,13 @@ class StockSharing(private val repo: InventoryRepository, private val photos: Ph
                 peer.put("name","Fjernet").put("notify",true)
             }
             dao.saveAccess(AccessKeys(payload=k.toString()))
-            status.value = if (approve) "Medlem godkjent" else "Tilgangen er fjernet"
+            status.value = if (approve) Words.MEMBER_APPROVED.notice() else Words.ACCESS_REMOVED.notice()
         }
         changes.value++
     }
 
     suspend fun stop() = repo.write {
-        dao.unlinkSync(); dao.clearAccess(); reset(); status.value = "Deling avsluttet"
+        dao.unlinkSync(); dao.clearAccess(); reset(); status.value = Words.SHARING_STOPPED.notice()
     }
 
     // Only the owner forwards stock. Check the current access list inside the same
@@ -101,7 +103,7 @@ class StockSharing(private val repo: InventoryRepository, private val photos: Ph
         if (input == null) {
             if (!session.host && peers.getJSONObject(GroupAccess.id(GroupAccess.owner(code))).getString("state")=="waiting") {
                 send(peers.getJSONObject(GroupAccess.id(GroupAccess.owner(code))),"join")
-                status.value = "Venter på godkjenning fra eieren"
+                status.value = Words.WAITING_FOR_OWNER_APPROVAL.notice()
             } else {
                 val hello=exchangeStock(code,null)
                 val digest=JSONObject(hello.single()).getString("digest")
@@ -167,10 +169,10 @@ class StockSharing(private val repo: InventoryRepository, private val photos: Ph
             }
             when {
                 session.host && peer.getString("state")=="removed" -> send(peer,"removed")
-                session.host && peer.getString("state")=="pending" -> status.value = "Ny forespørsel under Del lager"
+                session.host && peer.getString("state")=="pending" -> status.value = Words.NEW_REQUEST_UNDER_SHARE_INVENTORY.notice()
                 !session.host && kind=="removed" -> {
                     dao.unlinkSync(); dao.clearAccess(); reset()
-                    status.value = "Tilgangen er avsluttet. Du beholder lageret på telefonen."
+                    status.value = Words.ACCESS_ENDED.notice()
                     return@write emptyList()
                 }
                 session.host && kind=="join" -> deliver(exchangeStock(code,null))
@@ -209,7 +211,7 @@ class StockSharing(private val repo: InventoryRepository, private val photos: Ph
         val temp = File.createTempFile("stock-", ".part", file.parentFile)
         try {
             FileOutputStream(temp).use { it.write(bytes); it.fd.sync() }
-            check(temp.renameTo(file) || file.isFile) { "Kunne ikke lagre synkdata." }
+            check(temp.renameTo(file) || file.isFile) { Words.COULD_NOT_SAVE_SYNC_DATA() }
         } finally { temp.delete() }
     }
 
@@ -245,7 +247,7 @@ class StockSharing(private val repo: InventoryRepository, private val photos: Ph
 
     private suspend fun saveState(session: SyncSession, state: GroupStock): String {
         val bytes = state.encode().toString().toByteArray()
-        require(bytes.size < 30 * 1024 * 1024) { "Lageret er for stort for gruppesynk." }
+        require(bytes.size < 30 * 1024 * 1024) { Words.INVENTORY_TOO_LARGE_FOR_GROUP_SYNC() }
         val digest = hash(bytes)
         if (digest != session.base) {
             putFile(File(folder,digest),bytes)
@@ -268,7 +270,7 @@ class StockSharing(private val repo: InventoryRepository, private val photos: Ph
             require(name in allowed)
             val file = requireNotNull(photos.file(name))
             if (i > 0 && size + file.length() > 2L * 1024 * 1024) break
-            require(file.length() <= 20L * 1024 * 1024) { "Bildet er for stort for synk." }
+            require(file.length() <= 20L * 1024 * 1024) { Words.PHOTO_TOO_LARGE_TO_SYNC() }
             size += file.length()
             files.put(name,Base64.encodeToString(file.readBytes(),Base64.NO_WRAP))
         }
@@ -354,11 +356,11 @@ class StockSharing(private val repo: InventoryRepository, private val photos: Ph
         val count = contacts.size
         val confirmed = contacts.values.count { it.digest == digest }
         status.value = when {
-            count == 0 -> if (session.host) "Venter på bekreftelse fra medlemmene." else "Venter på eieren. Endringer er lagret på telefonen."
-            requestedPhotos.keys.any { it in contacts } -> "Henter bilder …"
-            confirmed < count -> "Synkroniserer med gruppen · $confirmed av $count har bekreftet"
-            count == 1 -> "Én telefon har bekreftet samme lager"
-            else -> "$count telefoner har bekreftet samme lager"
+            count == 0 -> if (session.host) Words.WAITING_FOR_MEMBERS_TO_CONFIRM.notice() else Words.WAITING_FOR_OWNER_CHANGES_SAVED_ON.notice()
+            requestedPhotos.keys.any { it in contacts } -> Words.FETCHING_PHOTOS.notice()
+            confirmed < count -> Words.SYNC_PROGRESS.notice(confirmed, count)
+            count == 1 -> Words.ONE_PHONE_CONFIRMED_THE_SAME_INVENTORY.notice()
+            else -> Words.PHONES_CONFIRMED_THE_SAME_INVENTORY.notice(count)
         }
         return out
     }

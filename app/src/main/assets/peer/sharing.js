@@ -99,7 +99,7 @@ function transmit(token) {
           // Expire abandoned fragments even if the next snapshot is smaller.
           client.publish(box+i,packet,{qos:1,retain:true,properties:{messageExpiryInterval:86400}},error=>{
             if(error && client.connected) {
-              AndroidSync.problem('Serveren avviste mellomlagring. Prøver direkte.');
+              AndroidSync.problem('mailbox');
               client.publish(topic,packet,{qos:0,retain:false});
             }
           });
@@ -107,7 +107,7 @@ function transmit(token) {
       }
       if(total>1) await new Promise(resolve=>setTimeout(resolve,45));
     }
-  }).catch(()=>AndroidSync.problem('Avbrutt sending. Prøver igjen.')).finally(()=>AndroidSync.release(token));
+  }).catch(()=>AndroidSync.problem('send')).finally(()=>AndroidSync.release(token));
 }
 function shutdown() {
   clients.clear();

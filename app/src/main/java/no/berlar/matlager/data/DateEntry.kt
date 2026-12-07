@@ -1,5 +1,7 @@
 package no.berlar.matlager.data
 
+import no.berlar.matlager.language.*
+
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.time.format.ResolverStyle
@@ -38,7 +40,7 @@ object DateEntry {
             "${digits.take(4)}20${digits.takeLast(2)}"
         } else value
         val day = formats.firstNotNullOfOrNull { format -> runCatching { LocalDate.parse(explicitYear, format).toEpochDay() }.getOrNull() }
-            ?: throw IllegalArgumentException("Skriv dato som dd.mm.åå, for eksempel 15.06.27.")
+            ?: throw IllegalArgumentException(Words.DATE_HINT())
         StockRules.date(day)
         return day
     }

@@ -1,5 +1,7 @@
 package no.berlar.matlager.ui
 
+import no.berlar.matlager.language.*
+
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -34,26 +36,26 @@ import kotlinx.coroutines.delay
         val mainPage = page == Page.Home || page is Page.Stock || page == Page.Dates || page == Page.Locations || page == Page.Settings
         val title = when (page) {
             Page.Home -> "Matlager"
-            is Page.Stock -> if (page.locationId == null) "Matlageret ditt" else "Varer på hyllen"
-            Page.Dates -> "Utløpsdatoer"
-            Page.Locations -> "Lagerplasser"
-            Page.Settings -> "Innstillinger"
-            is Page.Scan -> if (page.takeOut) "Scan for uttak" else "Legg til vare"
-            is Page.Add -> "Legg til vare"
-            is Page.Detail -> data.products.firstOrNull { it.id == page.productId }?.name ?: "Produkt"
+            is Page.Stock -> if (page.locationId == null) Words.YOUR_INVENTORY() else Words.ITEMS_ON_SHELF()
+            Page.Dates -> Words.EXPIRY_DATES()
+            Page.Locations -> Words.STORAGE_LOCATIONS()
+            Page.Settings -> Words.SETTINGS()
+            is Page.Scan -> if (page.takeOut) Words.SCAN_TO_TAKE_OUT() else Words.ADD_ITEM()
+            is Page.Add -> Words.ADD_ITEM()
+            is Page.Detail -> data.products.firstOrNull { it.id == page.productId }?.name ?: Words.PRODUCT()
         }
         Scaffold(topBar = {
             TopAppBar(title = { Text(title, maxLines = 1) }, navigationIcon = {
-                if (page != Page.Home) IconButton({ model.back() }) { Icon(Icons.AutoMirrored.Outlined.ArrowBack, "Tilbake") }
+                if (page != Page.Home) IconButton({ model.back() }) { Icon(Icons.AutoMirrored.Outlined.ArrowBack, Words.BACK()) }
             }, actions = {
                 if (page is Page.Scan && !page.takeOut) TextButton(model::addWithoutBarcode) {
-                    Text("Legg til uten strekkode", Modifier.widthIn(max = 100.dp), textAlign = TextAlign.End, maxLines = 2)
-                } else if (page != Page.Settings) IconButton({ model.navigate(Page.Settings) }) { Icon(Icons.Outlined.Settings, "Innstillinger") }
+                    Text(Words.ADD_WITHOUT_BARCODE(), Modifier.widthIn(max = 114.dp), textAlign = TextAlign.End, maxLines = 2)
+                } else if (page != Page.Settings) IconButton({ model.navigate(Page.Settings) }) { Icon(Icons.Outlined.Settings, Words.SETTINGS()) }
             })
         }, snackbarHost = { SnackbarHost(snackbar) }, bottomBar = {
             if (mainPage) NavigationBar {
-                listOf(Triple(Page.Home, Icons.Outlined.Home, "Hjem"), Triple(Page.Stock(), Icons.Outlined.Inventory2, "Lager"),
-                    Triple(Page.Dates, Icons.Outlined.CalendarMonth, "Datoer"), Triple(Page.Locations, Icons.Outlined.Storage, "Hyller")).forEach { (target, icon, label) ->
+                listOf(Triple(Page.Home, Icons.Outlined.Home, Words.HOME()), Triple(Page.Stock(), Icons.Outlined.Inventory2, Words.STOCK()),
+                    Triple(Page.Dates, Icons.Outlined.CalendarMonth, Words.DATES()), Triple(Page.Locations, Icons.Outlined.Storage, Words.SHELVES())).forEach { (target, icon, label) ->
                     NavigationBarItem(selected = page == target || (page is Page.Stock && target is Page.Stock),
                         onClick = { if (page != target) model.navigate(target) }, icon = { Icon(icon, null) }, label = { Text(label) })
                 }
@@ -79,12 +81,12 @@ import kotlinx.coroutines.delay
             }
         }
         model.pendingCsv?.let { rows ->
-            ConfirmDialog("Importer CSV", "Filen inneholder ${rows.size} varegrupper. Eksisterende varegruppe-ID-er og identiske rader hoppes over. Varer som allerede er registrert, overskrives ikke.",
-                "Importer", model::cancelCsv, model::confirmCsv)
+            ConfirmDialog(Words.IMPORT_CSV(), Words.CSV_PREVIEW(rows.size),
+                Words.IMPORT(), model::cancelCsv, model::confirmCsv)
         }
         model.pendingRestore?.let { backup ->
-            ConfirmDialog("Gjenopprett sikkerhetskopi?", "Dette erstatter hele matlageret på telefonen med ${backup.inventory.products.size} produkter og ${backup.inventory.batches.size} varegrupper fra sikkerhetskopien. Avslutt eventuell deling før du gjenoppretter. Ta en kopi av dagens lager først dersom du vil beholde det.",
-                "Erstatt og gjenopprett", model::cancelRestore, model::confirmRestore)
+            ConfirmDialog(Words.RESTORE_QUESTION(), Words.RESTORE_WARNING(backup.inventory.products.size, backup.inventory.batches.size),
+                Words.REPLACE_AND_RESTORE(), model::cancelRestore, model::confirmRestore)
         }
     }
 }

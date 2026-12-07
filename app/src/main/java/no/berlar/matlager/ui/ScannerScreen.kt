@@ -1,5 +1,7 @@
 package no.berlar.matlager.ui
 
+import no.berlar.matlager.language.*
+
 import android.Manifest
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -52,24 +54,24 @@ import java.util.concurrent.atomic.AtomicBoolean
     }
     LaunchedEffect(Unit) { if (!allowed && !requested) { requested = true; permission.launch(Manifest.permission.CAMERA) } }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).imePadding().padding(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        Text(if (takeOut) "Scan varen du vil ta ut" else "Hold strekkoden foran kameraet", style = MaterialTheme.typography.titleLarge)
+        Text(if (takeOut) Words.SCAN_THE_ITEM_TO_TAKE_OUT() else Words.HOLD_THE_BARCODE_IN_FRONT_OF(), style = MaterialTheme.typography.titleLarge)
         if (allowed) CameraPreview(Modifier.fillMaxWidth().height(310.dp), onCode = { model.acceptBarcode(it, takeOut) })
         else {
             Card(Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Text("Gi tilgang til kameraet for å scanne. Du kan også skrive strekkoden under.")
-                    Button({ permission.launch(Manifest.permission.CAMERA) }) { Text("Gi kameratilgang") }
-                    TextButton({ context.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${context.packageName}"))) }) { Text("Åpne telefonens appinnstillinger") }
+                    Text(Words.ALLOW_CAMERA_ACCESS_TO_SCAN_YOU())
+                    Button({ permission.launch(Manifest.permission.CAMERA) }) { Text(Words.ALLOW_CAMERA_ACCESS()) }
+                    TextButton({ context.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${context.packageName}"))) }) { Text(Words.OPEN_PHONE_APP_SETTINGS()) }
                 }
             }
         }
-        Text("Skriv inn strekkode", style = MaterialTheme.typography.titleMedium)
-        OutlinedTextField(manual, { if (it.length <= 128) manual = it }, Modifier.fillMaxWidth(), label = { Text("Strekkoden på pakken") },
+        Text(Words.ENTER_BARCODE(), style = MaterialTheme.typography.titleMedium)
+        OutlinedTextField(manual, { if (it.length <= 128) manual = it }, Modifier.fillMaxWidth(), label = { Text(Words.BARCODE_ON_PACKAGE()) },
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Ascii), singleLine = true)
         Button({ model.acceptBarcode(manual, takeOut) }, Modifier.fillMaxWidth().heightIn(min = 56.dp), enabled = manual.isNotBlank()) {
-            Text(if (takeOut) "Finn produkt og ta ut" else "Fortsett")
+            Text(if (takeOut) Words.FIND_PRODUCT_AND_TAKE_OUT() else Words.CONTINUE())
         }
-        Text("EAN-13, EAN-8 og UPC. Skanningen virker uten internett.", style = MaterialTheme.typography.bodySmall)
+        Text(Words.EAN_13_EAN_8_AND_UPC(), style = MaterialTheme.typography.bodySmall)
     }
 }
 
@@ -108,7 +110,7 @@ import java.util.concurrent.atomic.AtomicBoolean
                                 if (!callback(code)) android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({ delivered.set(false) }, 2000)
                             }
                         }
-                        .addOnFailureListener(mainExecutor) { if (!disposed.get()) error = "Kunne ikke lese kameraet. Prøv igjen eller skriv koden manuelt." }
+                        .addOnFailureListener(mainExecutor) { if (!disposed.get()) error = Words.COULD_NOT_READ_CAMERA_TRY_AGAIN() }
                         .addOnCompleteListener { proxy.close() }
                 } catch (_: Exception) { proxy.close() }
             }
@@ -118,7 +120,7 @@ import java.util.concurrent.atomic.AtomicBoolean
                 provider = providerFuture.get()
                 camera = provider?.bindToLifecycle(lifecycleOwner, CameraSelector.DEFAULT_BACK_CAMERA, preview, analysis)
                 camera?.cameraControl?.enableTorch(torch)
-            } catch (_: Exception) { error = "Kameraet kunne ikke startes. Du kan skrive koden manuelt." }
+            } catch (_: Exception) { error = Words.CAMERA_COULD_NOT_START_ENTER_THE() }
         }, mainExecutor)
         onDispose {
             disposed.set(true); analysis.clearAnalyzer(); provider?.unbind(preview, analysis)
@@ -128,9 +130,9 @@ import java.util.concurrent.atomic.AtomicBoolean
     Box(modifier.background(Color.Black), contentAlignment = Alignment.BottomCenter) {
         AndroidView(factory = { previewView }, modifier = Modifier.fillMaxSize())
         if (error != null) Surface(Modifier.fillMaxWidth().padding(12.dp), shape = MaterialTheme.shapes.medium) {
-            Column(Modifier.padding(12.dp)) { Text(error.orEmpty()); TextButton({ retry++ }) { Text("Prøv kameraet igjen") } }
+            Column(Modifier.padding(12.dp)) { Text(error.orEmpty()); TextButton({ retry++ }) { Text(Words.RETRY_CAMERA()) } }
         } else if (camera?.cameraInfo?.hasFlashUnit() == true) FilledTonalButton({
             torch = !torch; camera?.cameraControl?.enableTorch(torch)
-        }, Modifier.padding(12.dp)) { Icon(Icons.Outlined.FlashlightOn, null); Spacer(Modifier.width(8.dp)); Text(if (torch) "Slå av lys" else "Slå på lys") }
+        }, Modifier.padding(12.dp)) { Icon(Icons.Outlined.FlashlightOn, null); Spacer(Modifier.width(8.dp)); Text(if (torch) Words.LIGHT_OFF() else Words.LIGHT_ON()) }
     }
 }
