@@ -121,7 +121,15 @@ class StockSharing(private val repo: InventoryRepository, private val photos: Ph
                         }
                     }
                     stock.put("inline",files)
-                    deliver(listOf(stock.toString()))
+                    // Once a peer has the same stock, a small receipt is enough to
+                    // convey membership updates. Re-send full state if it falls behind.
+                    for (id in peers.keys()) {
+                        val peer=peers.getJSONObject(id)
+                        if (peer.getString("state")!="active") continue
+                        if (peer.optString("seenDigest")==digest)
+                            send(peer,"data",JSONObject(hello.single()).put("type","ack").put("to",id))
+                        else send(peer,"data",stock)
+                    }
                     advertised=stamp; advertisedAt=now
                 } else deliver(hello)
                 if (session.host) for (id in peers.keys()) {
@@ -180,6 +188,7 @@ class StockSharing(private val repo: InventoryRepository, private val photos: Ph
                     require(peer.getString("state")=="active")
                     val body = msg.getJSONObject("body")
                     require(body.getString("device")==sender)
+                    if (newest) peer.put("seenDigest",body.getString("digest"))
                     // Keep photo requests across worker shutdowns and process restarts.
                     peer.optJSONArray("wanted")?.let { a ->
                         requestedPhotos[sender]=(0 until a.length()).map { a.getString(it) }.toSet()

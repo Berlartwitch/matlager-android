@@ -73,7 +73,7 @@ import java.util.concurrent.atomic.AtomicBoolean
     }
 }
 
-@Composable private fun CameraPreview(modifier: Modifier, onCode: (String) -> Boolean) {
+@Composable internal fun CameraPreview(modifier: Modifier, qr:Boolean=false, onCode: (String) -> Boolean) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
     val previewView = remember { PreviewView(context).apply { implementationMode = PreviewView.ImplementationMode.COMPATIBLE } }
@@ -82,12 +82,14 @@ import java.util.concurrent.atomic.AtomicBoolean
     var torch by rememberSaveable { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     var retry by remember { mutableIntStateOf(0) }
-    DisposableEffect(lifecycleOwner, retry) {
+    DisposableEffect(lifecycleOwner, retry, qr) {
         error = null
         val executor = Executors.newSingleThreadExecutor()
         val mainExecutor = ContextCompat.getMainExecutor(context)
-        val detector = BarcodeScanning.getClient(BarcodeScannerOptions.Builder().setBarcodeFormats(
-            Barcode.FORMAT_EAN_13, Barcode.FORMAT_EAN_8, Barcode.FORMAT_UPC_A, Barcode.FORMAT_UPC_E, Barcode.FORMAT_CODE_128).build())
+        val formats=BarcodeScannerOptions.Builder()
+        if (qr) formats.setBarcodeFormats(Barcode.FORMAT_QR_CODE)
+        else formats.setBarcodeFormats(Barcode.FORMAT_EAN_13, Barcode.FORMAT_EAN_8, Barcode.FORMAT_UPC_A, Barcode.FORMAT_UPC_E, Barcode.FORMAT_CODE_128)
+        val detector = BarcodeScanning.getClient(formats.build())
         val delivered = AtomicBoolean(false); val disposed = AtomicBoolean(false)
         val providerFuture = ProcessCameraProvider.getInstance(context)
         var provider: ProcessCameraProvider? = null

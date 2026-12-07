@@ -21,6 +21,7 @@ import no.berlar.matlager.sync.*
     val context = LocalContext.current
     var mode by rememberSaveable { mutableStateOf("") }
     var input by rememberSaveable { mutableStateOf("") }
+    var scannedAddress by rememberSaveable { mutableStateOf("") }
     var relay by rememberSaveable { mutableStateOf("") }
     var custom by rememberSaveable { mutableStateOf(false) }
     var name by rememberSaveable(profile?.name) { mutableStateOf(profile?.name.orEmpty()) }
@@ -59,17 +60,21 @@ import no.berlar.matlager.sync.*
                         model.run(after={ mode=""; relay="" }) { sharing.start(host=true,relay=url) }
                     },enabled=ready && (!custom || relay.isNotBlank())) { Text("Opprett delingskode") }
                 } else {
-                    OutlinedTextField(input,{ input=it.take(920) },Modifier.fillMaxWidth(),label={ Text("Lim inn delingskoden") },maxLines=3)
+                    ScanInvitation { code,ip -> input=code; scannedAddress=ip }
+                    if (scannedAddress.isNotBlank()) Text("Lokal adresse fra QR-koden · $scannedAddress")
+                    OutlinedTextField(input,{ input=it.take(920); scannedAddress="" },Modifier.fillMaxWidth(),label={ Text("Lim inn delingskoden") },maxLines=3)
                     val code=remember(input) { runCatching { GroupAccess.validate(input.trim()) }.getOrNull() }
                     if (code!=null) Text(GroupAccess.relay(code).takeIf { it.isNotEmpty() }?.let {
                         "Egen server hos ${java.net.URI(it).host}. Bli bare med hvis du stoler på eieren."
                     } ?: "Gruppen bruker de offentlige testserverne.")
                     else if (input.isNotBlank()) Text("Bruk hele koden fra versjon 1.7.")
                     Button({
-                        model.run(after={ input=""; mode="" }) { sharing.start(requireNotNull(code),false) }
+                        val runtime=model.app.sync
+                        runtime.change(runtime.options.value.copy(address=scannedAddress))
+                        model.run(after={ input=""; mode=""; scannedAddress="" }) { sharing.start(requireNotNull(code),false) }
                     },enabled=ready && code!=null) { Text("Be om tilgang") }
                 }
-                TextButton({ mode=""; input=""; relay="" }) { Text("Avbryt") }
+                TextButton({ mode=""; input=""; relay=""; scannedAddress="" }) { Text("Avbryt") }
             }
         } else {
             val own=Member(current.device,profile?.name.orEmpty(),"")
@@ -77,6 +82,8 @@ import no.berlar.matlager.sync.*
             Text("Din kontrollkode · ${own.fingerprint}")
             if (current.host) {
                 Text("Du eier lageret. Send delingskoden privat og sammenlign kontrollkoden med den andre telefonen før du godkjenner.")
+                val localAddress by model.app.sync.localAddress.collectAsState()
+                ShowInvitation(current.code,localAddress)
                 Row {
                     TextButton({
                         context.getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("Matlager",current.code))

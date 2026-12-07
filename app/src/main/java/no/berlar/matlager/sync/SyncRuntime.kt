@@ -32,6 +32,7 @@ class SyncRuntime(private val app:MatlagerApplication) {
     private val prefs=app.getSharedPreferences("sync17",Context.MODE_PRIVATE)
     val options=MutableStateFlow(SyncOptions(prefs.getInt("minutes",0),prefs.getBoolean("wifi",false),
         prefs.getBoolean("lan",false),prefs.getBoolean("mail",true),prefs.getString("address","").orEmpty()))
+    val localAddress=MutableStateFlow("")
     val lan=MutableStateFlow("")
     val internet=MutableStateFlow("")
     val lastRun=MutableStateFlow(prefs.getLong("lastRun",0L))
@@ -106,10 +107,12 @@ class SyncRuntime(private val app:MatlagerApplication) {
         }
         val default=callback(); val local=callback()
         try {
-            cm.registerDefaultNetworkCallback(default)
-            cm.registerNetworkCallback(NetworkRequest.Builder().clearCapabilities()
-                .addTransportType(NetworkCapabilities.TRANSPORT_WIFI)
-                .addTransportType(NetworkCapabilities.TRANSPORT_ETHERNET).build(),local)
+            runCatching { cm.registerDefaultNetworkCallback(default) }
+            runCatching {
+                cm.registerNetworkCallback(NetworkRequest.Builder()
+                    .addTransportType(NetworkCapabilities.TRANSPORT_WIFI)
+                    .addTransportType(NetworkCapabilities.TRANSPORT_ETHERNET).build(),local)
+            }
             while (true) { refreshRoutes(); delay(10000) }
         } finally {
             runCatching { cm.unregisterNetworkCallback(default) }
@@ -144,6 +147,7 @@ class SyncRuntime(private val app:MatlagerApplication) {
                     coroutineScope {
                         val display=launch {
                             combine(link.endpoint,link.connected) { ip,n ->
+                                localAddress.value=ip
                                 val state=if (n>0) "$n lokal forbindelse"+(if (n==1) "" else "r") else "Søker på lokalnettet"
                                 if (ip.isBlank()) state else "$state · $ip"
                             }.collect { lan.value=it }
@@ -152,7 +156,7 @@ class SyncRuntime(private val app:MatlagerApplication) {
                     }
                 } catch (e:CancellationException) { throw e }
                 catch (_:Exception) { lan.value="Prøver lokalnettet på nytt" }
-                finally { local=null }
+                finally { local=null; localAddress.value="" }
                 delay(5000)
             }
         }

@@ -20,6 +20,18 @@ import java.net.*
 
 @RunWith(AndroidJUnit4::class)
 class LocalSyncTest {
+    @Test fun offlineQrRoundTripWithBundledScanner() {
+        val code=GroupAccess.invite(GroupAccess.generate(),"")
+        val address="192.168.1.40:41737"
+        val image=no.berlar.matlager.ui.invitationBitmap(code,address)
+        val scanner=com.google.mlkit.vision.barcode.BarcodeScanning.getClient()
+        try {
+            val frame=com.google.mlkit.vision.common.InputImage.fromBitmap(image,0)
+            val found=com.google.android.gms.tasks.Tasks.await(scanner.process(frame),30,java.util.concurrent.TimeUnit.SECONDS)
+            val value=requireNotNull(found.single().rawValue)
+            assertEquals(code to address,no.berlar.matlager.ui.parseInvitation(value))
+        } finally { scanner.close() }
+    }
     @Test fun wifiOnlyAndLocalOnlyNeverSelectMobile() {
         assertFalse(SyncOptions(wifiOnly=true).allowInternet(false))
         assertTrue(SyncOptions(wifiOnly=true).allowInternet(true))
@@ -34,6 +46,7 @@ class LocalSyncTest {
         val ctx=ApplicationProvider.getApplicationContext<Context>()
         val cm=ctx.getSystemService(ConnectivityManager::class.java)
         check(cm.getNetworkCapabilities(cm.activeNetwork)?.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)!=true)
+        offlineQrRoundTripWithBundledScanner()
         exercise(ctx,LocalNetwork(null,InetAddress.getByName("127.0.0.1") as Inet4Address,8),false)
     }
     @Suppress("DEPRECATION")

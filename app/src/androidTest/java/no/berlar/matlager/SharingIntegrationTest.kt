@@ -82,6 +82,47 @@ class SharingIntegrationTest {
         } finally { databases.forEach { it.close() }; root.deleteRecursively() }
     }
 
+    @Test fun delayedLargePhotoAndRevocationAcrossSeparateSessions() = runBlocking<Unit> {
+        val ctx=ApplicationProvider.getApplicationContext<Context>()
+        val root=File(ctx.cacheDir,newId())
+        val db=List(2) { Room.inMemoryDatabaseBuilder(ctx,MatlagerDatabase::class.java).build() }
+        val repos=db.map { InventoryRepository(it) }
+        val images=List(2) { i -> PhotoStore(object:ContextWrapper(ctx) { override fun getFilesDir()=File(root,"images$i") }) }
+        fun fresh(i:Int)=StockSharing(repos[i],images[i],File(root,"state$i"))
+        try {
+            val code=fresh(0).start(host=true)
+            fresh(1).start(code,false)
+            val id=repos[1].dao.syncSession()!!.device
+            val join=fresh(1).exchange(code,null,true,true).single()
+            assertTrue(fresh(0).exchange(code,join,true).isEmpty())
+            fresh(0).decide(id,true)
+            val shelf=repos[0].quickLocation("Loft","Hylle")
+            val photo=ByteArray(640000) { (it%211).toByte() }
+            images[0].file("stor.jpg")!!.writeBytes(photo)
+            val item=repos[0].saveProductAndBatch(null,"Vann","stor.jpg",DateKind.BEST_BEFORE,shelf,null,3,"")
+            // A new sharing object at every step mimics a process that dies between jobs.
+            val snapshot=fresh(0).exchange(code,null,true,true).single()
+            val need=fresh(1).exchange(code,snapshot,true).single()
+            assertEquals("need",JSONObject(need).getString("lane"))
+            val response=fresh(0).exchange(code,need,true).single()
+            // A newer heartbeat must not invalidate an older photo reply.
+            val hello=fresh(0).exchange(code,null).single()
+            fresh(1).exchange(code,hello,true)
+            val request=fresh(1).exchange(code,response,true).single()
+            val finalStock=fresh(0).exchange(code,request,true).single()
+            fresh(1).exchange(code,finalStock,true)
+            assertEquals(3L,repos[1].dao.snapshot().total(item))
+            assertArrayEquals(photo,images[1].file(repos[1].dao.product(item)!!.imageFile)!!.readBytes())
+            fresh(0).decide(id,false)
+            repos[0].withdraw(item,1)
+            val removed=fresh(0).exchange(code,null,true,true).single()
+            assertEquals("removed",JSONObject(removed).getString("lane"))
+            fresh(1).exchange(code,removed,true)
+            assertNull(repos[1].dao.syncSession())
+            assertEquals(3L,repos[1].dao.snapshot().total(item))
+        } finally { db.forEach { it.close() }; root.deleteRecursively() }
+    }
+
     @Test fun localEraseDisconnectsAndBackupRestoresOnlyStock() = runBlocking<Unit> {
         val ctx=ApplicationProvider.getApplicationContext<Context>()
         val root=File(ctx.cacheDir,newId()).apply { mkdirs() }

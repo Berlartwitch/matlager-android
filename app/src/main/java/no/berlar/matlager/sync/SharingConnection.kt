@@ -131,7 +131,7 @@ internal class PeerLink(context: Context, private val session: SyncSession, priv
 
     fun close() {
         closed = true; connected = false
-        web.evaluateJavascript("if(typeof shutdown===\u0027function\u0027)shutdown()",null)
+        web.evaluateJavascript("if(typeof shutdown==='function') shutdown()",null)
         web.removeJavascriptInterface("AndroidSync"); web.stopLoading(); web.destroy()
         outgoing.clear()
     }

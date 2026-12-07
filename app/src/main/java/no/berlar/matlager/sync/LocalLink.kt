@@ -45,7 +45,7 @@ internal class LocalLink(
             val parts=input.trim().split(':')
             require(parts.size in 1..2)
             val octets=parts.first().split('.')
-            require(octets.size==4 && octets.all { it.length in 1..3 && (it.toIntOrNull() ?: -1) in 0..255 })
+            require(octets.size==4 && octets.all { it.length in 1..3 && it.all(Char::isDigit) && (it.toIntOrNull() ?: -1) in 0..255 })
             val ip=InetAddress.getByAddress(octets.map { it.toInt().toByte() }.toByteArray())
             val port=parts.getOrNull(1)?.toInt() ?: PORT
             require(port in 1..65535)
@@ -191,7 +191,7 @@ internal class LocalLink(
                 runCatching { nsd.resolveService(info,object:NsdManager.ResolveListener {
                     override fun onResolveFailed(s:NsdServiceInfo,e:Int) {}
                     override fun onServiceResolved(s:NsdServiceInfo) {
-                        val ip=s.host ?: return
+                        val ip=(if (android.os.Build.VERSION.SDK_INT>=34) s.hostAddresses.firstOrNull { local.contains(it) } else s.host) ?: return
                         if (local.contains(ip)) found.value=InetSocketAddress(ip,s.port)
                     }
                 }) }
