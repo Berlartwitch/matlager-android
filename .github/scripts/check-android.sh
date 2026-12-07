@@ -24,7 +24,7 @@ adb shell wm dismiss-keyguard
 bash ./gradlew --no-daemon connectedDebugAndroidTest
 
 adb install -r app/build/outputs/apk/debug/app-debug.apk
-adb shell am start -W -n no.berlar.matlager.familybeta/no.berlar.matlager.MainActivity
+adb shell am start -W -n no.berlar.matlager.sync17/no.berlar.matlager.MainActivity
 adb shell sleep 5
 adb shell screencap -p /sdcard/matlager-home.png
 adb pull /sdcard/matlager-home.png app/build/screenshots/matlager-home.png
@@ -41,5 +41,15 @@ cp -r app/build/outputs/androidTest-results app/build/screenshots/offline-tests
 
 # Exercise the packaged WebView bridge and Room on three isolated Android stores.
 bash ./gradlew --no-daemon connectedDebugAndroidTest \
-  -Pandroid.testInstrumentationRunnerArguments.class=no.berlar.matlager.PeerInternetTest \
+  -Pandroid.testInstrumentationRunnerArguments.class=no.berlar.matlager.PeerInternetTest,no.berlar.matlager.BackgroundInternetTest \
   -Pandroid.testInstrumentationRunnerArguments.matlagerLivePeer=true
+
+cp -r app/build/outputs/androidTest-results app/build/screenshots/internet-tests
+# Disable both uplinks on this disposable emulator and exercise encrypted sockets
+# without a broker, DNS, account or even an active default network.
+adb shell svc data disable
+adb shell svc wifi disable
+sleep 4
+bash ./gradlew --offline --no-daemon connectedDebugAndroidTest \
+  -Pandroid.testInstrumentationRunnerArguments.class=no.berlar.matlager.LocalSyncTest#noInternetPairingImagesEditsReconnectAndRemoval \
+  -Pandroid.testInstrumentationRunnerArguments.offlineSockets=true

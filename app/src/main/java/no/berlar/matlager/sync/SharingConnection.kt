@@ -3,12 +3,7 @@ package no.berlar.matlager.sync
 import android.annotation.SuppressLint
 import android.content.Context
 import android.webkit.*
-import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.*
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import kotlinx.coroutines.*
@@ -21,23 +16,24 @@ import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicInteger
 
 @Composable fun SharingConnection(model: MatlagerViewModel) {
-    val session by model.sharing.sessions.collectAsState(null)
-    val owner = LocalLifecycleOwner.current
+    val owner=LocalLifecycleOwner.current
     val life by owner.lifecycle.currentStateFlow.collectAsState()
-    val s = session ?: return
-    if (!life.isAtLeast(Lifecycle.State.STARTED)) return
-    val context = LocalContext.current
-    key(s.code,s.device) {
-        val link = remember { PeerLink(context,s,model.sharing,model.inventory) }
-        AndroidView(factory = { link.web }, modifier = Modifier.size(1.dp))
-        DisposableEffect(link) { onDispose { link.close() } }
-        LaunchedEffect(link) { link.run() }
+    val visible=life.isAtLeast(Lifecycle.State.STARTED)
+    DisposableEffect(model,visible) {
+        model.app.sync.visible(visible)
+        onDispose { model.app.sync.visible(false) }
     }
 }
 
 @SuppressLint("SetJavaScriptEnabled", "AddJavascriptInterface")
 internal class PeerLink(context: Context, private val session: SyncSession, private val sharing: StockSharing,
-                        private val inventory: Flow<no.berlar.matlager.data.Inventory>) {
+                        private val inventory: Flow<no.berlar.matlager.data.Inventory>,
+                        private val mailbox:Boolean=false, private val transport:MutableStateFlow<String> = MutableStateFlow("")) {
+    private val main=android.os.Handler(android.os.Looper.getMainLooper())
+    @Volatile private var force=true
+    @Volatile private var activity=0L
+    fun busy()=outgoing.isNotEmpty() || android.os.SystemClock.elapsedRealtime()-activity<5000L
+    fun refresh() { force=true; signals.trySend(Unit) }
     private val origin = "https://appassets.androidplatform.net"
     val web = WebView(context)
     private val events = Channel<String>(32)
@@ -50,7 +46,7 @@ internal class PeerLink(context: Context, private val session: SyncSession, priv
     private var expected = 0
 
     init {
-        sharing.status.value = "Venter på nett. Endringer lagres lokalt."
+        transport.value = "Kobler til server"
         web.settings.apply {
             javaScriptEnabled = true
             allowFileAccess = false
@@ -74,22 +70,23 @@ internal class PeerLink(context: Context, private val session: SyncSession, priv
         web.loadUrl(origin + "/index.html")
     }
 
-    @JavascriptInterface fun ready() { web.post {
-        if (!closed) web.evaluateJavascript("start(" + JSONObject.quote(session.code) + "," + JSONObject.quote(session.device) + "," + JSONObject.quote(GroupAccess.relay(session.code)) + ").catch(()=>AndroidSync.problem('Kunne ikke starte gruppesynk'))",null)
+    @JavascriptInterface fun ready() { main.post {
+        if (!closed) web.evaluateJavascript("start(" + JSONObject.quote(session.code) + "," + JSONObject.quote(session.device) + "," + JSONObject.quote(GroupAccess.relay(session.code)) + "," + mailbox + ").catch(()=>AndroidSync.problem('Kunne ikke starte gruppesynk'))",null)
     } }
     @JavascriptInterface fun connection(up: Boolean) {
         if (closed) return
         connected = up
-        sharing.status.value = if (up) "Ser etter andre i gruppen" else "Venter på nett. Endringer lagres lokalt."
-        if (up) signals.trySend(Unit)
+        transport.value = if (up) "Kontakt med server" else "Venter på server"
+        if (up) refresh()
     }
-    @JavascriptInterface fun problem(message: String) { if (!closed) sharing.status.value = message.take(120) }
+    @JavascriptInterface fun problem(message: String) { if (!closed) transport.value = message.take(120) }
     @JavascriptInterface fun slice(token: Int, offset: Int): String {
         val s = outgoing[token] ?: return ""
         return if (offset in 0 until s.length) s.substring(offset,minOf(offset + 24576,s.length)) else ""
     }
     @JavascriptInterface fun release(token: Int) { outgoing.remove(token) }
     @JavascriptInterface fun begin(length: Int) {
+        activity=android.os.SystemClock.elapsedRealtime()
         expected = length
         incoming = if (!closed && length in 1..(48*1024*1024)) StringBuilder(minOf(length,65536)) else null
     }
@@ -108,7 +105,9 @@ internal class PeerLink(context: Context, private val session: SyncSession, priv
         while (outgoing.size >= 3 && connected && !closed) delay(50)
         if (!connected || closed) return
         try {
-            val messages = withContext(Dispatchers.IO) { sharing.exchange(session.code,input) }
+            val refresh=force && input==null
+            if (refresh) force=false
+            val messages = withContext(Dispatchers.IO) { sharing.exchange(session.code,input,mailbox,refresh) }
             for (text in messages) {
                 if (!connected || closed) return
                 val token = counter.incrementAndGet()
@@ -121,7 +120,7 @@ internal class PeerLink(context: Context, private val session: SyncSession, priv
     }
 
     suspend fun run(): Unit = coroutineScope {
-        launch { sharing.changes.collect { signals.trySend(Unit) } }
+        launch { sharing.changes.collect { refresh() } }
         launch { inventory.map { GroupStock.shared(it) }.distinctUntilChanged().collect { signals.trySend(Unit) } }
         launch { while (isActive) { delay(15000); signals.trySend(Unit) } }
         while (isActive) kotlinx.coroutines.selects.select<Unit> {
@@ -132,6 +131,7 @@ internal class PeerLink(context: Context, private val session: SyncSession, priv
 
     fun close() {
         closed = true; connected = false
+        web.evaluateJavascript("if(typeof shutdown===\u0027function\u0027)shutdown()",null)
         web.removeJavascriptInterface("AndroidSync"); web.stopLoading(); web.destroy()
         outgoing.clear()
     }

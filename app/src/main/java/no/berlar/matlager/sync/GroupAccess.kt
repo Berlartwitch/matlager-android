@@ -38,10 +38,10 @@ internal object GroupAccess {
     }
     fun relay(code: String) = code.split('.')[3].let { if (it=="default") "" else String(dec(it),Charsets.UTF_8) }
     fun owner(code: String) = code.split('.')[1]
-    fun invite(keys: JSONObject, relay: String) = validate("ML6."+keys.getString("pub")+"."+enc(random(16))+"."+(if (relay.isBlank()) "default" else enc(relay.trim().toByteArray())))
+    fun invite(keys: JSONObject, relay: String) = validate("ML7."+keys.getString("pub")+"."+enc(random(16))+"."+(if (relay.isBlank()) "default" else enc(relay.trim().toByteArray())))
     fun validate(code: String): String {
         val parts = code.split('.')
-        require(code.length <= 900 && parts.size == 4 && parts[0]=="ML6" && dec(parts[2]).size==16) { "Bruk en ny delingskode fra Matlager Familie." }
+        require(code.length <= 900 && parts.size == 4 && parts[0]=="ML7" && dec(parts[2]).size==16) { "Bruk en ny delingskode fra Matlager 1.7." }
         pub(owner(code))
         val url = relay(code)
         if (url.isNotEmpty()) {
@@ -75,7 +75,7 @@ internal object GroupAccess {
     private fun cipher(k: JSONObject, code: String, other: String, sender: String, recipient: String, iv: ByteArray, mode: Int): Cipher {
         val priv = KeyFactory.getInstance("EC").generatePrivate(PKCS8EncodedKeySpec(dec(k.getString("priv"))))
         val secret = KeyAgreement.getInstance("ECDH").run { init(priv); doPhase(pub(other),true); generateSecret() }
-        val context = "Matlager/6/$sender/$recipient".toByteArray()
+        val context = "Matlager/7/$sender/$recipient".toByteArray()
         val mac = Mac.getInstance("HmacSHA256")
         mac.init(SecretKeySpec(hash(code.toByteArray()),"HmacSHA256"))
         val prk = mac.doFinal(secret)
@@ -94,7 +94,8 @@ internal object GroupAccess {
         val iv = random(12)
         val plain = body.put("seq",seq).toString().toByteArray()
         val bytes = cipher(k,code,other,from,to,iv,Cipher.ENCRYPT_MODE).doFinal(plain)
-        return JSONObject().put("device",from).put("to",to).put("pub",me).put("box",enc(iv+bytes)).toString()
+        val lane = body.optJSONObject("body")?.optString("type") ?: body.getString("kind")
+        return JSONObject().put("lane",lane).put("device",from).put("to",to).put("pub",me).put("box",enc(iv+bytes)).toString()
     }
     fun open(k: JSONObject,code: String,packet: JSONObject): JSONObject {
         val from = packet.getString("device"); val to = packet.getString("to")

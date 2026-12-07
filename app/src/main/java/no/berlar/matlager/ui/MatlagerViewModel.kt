@@ -25,7 +25,7 @@ sealed interface Page {
 class MatlagerViewModel(application: Application) : AndroidViewModel(application) {
     val app = application as MatlagerApplication
     val repo = app.repository
-    val sharing = no.berlar.matlager.sync.StockSharing(app)
+    val sharing = app.sharing
     val photos = app.photos
     private val _inventory = MutableStateFlow(Inventory())
     val inventory = _inventory.asStateFlow()

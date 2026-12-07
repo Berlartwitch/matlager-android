@@ -12,8 +12,11 @@ class MatlagerApplication : Application() {
     val repository by lazy { InventoryRepository(database) }
     val photos by lazy { PhotoStore(this) }
     val backup by lazy { BackupService(this, repository, photos) }
+    val sharing by lazy { no.berlar.matlager.sync.StockSharing(this) }
+    val sync by lazy { no.berlar.matlager.sync.SyncRuntime(this) }
     override fun onCreate() {
         super.onCreate()
+        sync.start()
         CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
             backup.refresh()
             repository.write { repository.profileName() }

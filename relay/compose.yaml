@@ -3,6 +3,7 @@ services:
     image: eclipse-mosquitto:2
     restart: unless-stopped
     volumes:
+      - messages:/mosquitto/data
       - ./mosquitto.conf:/mosquitto/config/mosquitto.conf:ro
   proxy:
     image: caddy:2-alpine
@@ -19,3 +20,4 @@ services:
       - certificates:/data
 volumes:
   certificates:
+  messages:

@@ -90,7 +90,7 @@ import java.time.LocalDate
         item { Text("Import bruker Matlagers kolonner. Eksisterende varegruppe-ID-er hoppes over. Bruk redigering i appen for å endre eksisterende antall.", style = MaterialTheme.typography.bodySmall) }
         item { PrivacyInfo() }
         item { EraseStock(model,data) }
-        item { Text("Matlager 1.6 familiebeta · Produktnavn fra Open Food Facts (ODbL)", style = MaterialTheme.typography.labelLarge) }
+        item { Text("Matlager 1.7 beta · Produktnavn fra Open Food Facts (ODbL)", style = MaterialTheme.typography.labelLarge) }
     }
 }
 

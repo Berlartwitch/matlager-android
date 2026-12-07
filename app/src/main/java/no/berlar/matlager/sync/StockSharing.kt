@@ -29,7 +29,9 @@ class StockSharing(private val repo: InventoryRepository, private val photos: Ph
 
     val access = dao.observeAccess()
     val changes = MutableStateFlow(0L)
-    private fun reset() { requestedPhotos.clear(); contacts.clear(); photoHashes.clear() }
+    private var advertised=""
+    private var advertisedAt=0L
+    private fun reset() { advertised=""; requestedPhotos.clear(); contacts.clear(); photoHashes.clear() }
 
     suspend fun start(raw: String = "", host: Boolean, relay: String = "") = repo.write {
         require(dao.syncSession() == null) { "Avslutt eksisterende deling først." }
@@ -72,7 +74,7 @@ class StockSharing(private val repo: InventoryRepository, private val photos: Ph
 
     // Only the owner forwards stock. Check the current access list inside the same
     // transaction as each read, merge and encryption, including retries and photos.
-    suspend fun exchange(code: String, input: String?): List<String> = repo.write {
+    suspend fun exchange(code: String, input: String?, mailbox:Boolean=false, force:Boolean=false): List<String> = repo.write {
         val session = dao.syncSession()?.takeIf { it.code==code } ?: return@write emptyList()
         val k = JSONObject(requireNotNull(dao.access()).payload)
         val peers = GroupAccess.peers(k)
@@ -101,10 +103,30 @@ class StockSharing(private val repo: InventoryRepository, private val photos: Ph
                 send(peers.getJSONObject(GroupAccess.id(GroupAccess.owner(code))),"join")
                 status.value = "Venter på godkjenning fra eieren"
             } else {
-                deliver(exchangeStock(code,null))
+                val hello=exchangeStock(code,null)
+                val digest=JSONObject(hello.single()).getString("digest")
+                val stamp=digest+name+(if (session.host) GroupAccess.roster(k,name).toString() else "")
+                val now=SystemClock.elapsedRealtime()
+                if (mailbox && (force || advertised!=stamp || now-advertisedAt>6*60*60*1000L)) {
+                    // Send an independently usable snapshot even when the recipient is asleep.
+                    val state=readState(digest)
+                    val stock=JSONObject(hello.single()).put("type","stock").put("rows",state.encode())
+                    val files=JSONObject()
+                    var budget=512L*1024
+                    for (key in pictureFiles(state.inventory())) {
+                        val file=photos.file(key) ?: continue
+                        if (file.isFile && file.length()<=budget) {
+                            files.put(key,Base64.encodeToString(file.readBytes(),Base64.NO_WRAP))
+                            budget-=file.length()
+                        }
+                    }
+                    stock.put("inline",files)
+                    deliver(listOf(stock.toString()))
+                    advertised=stamp; advertisedAt=now
+                } else deliver(hello)
                 if (session.host) for (id in peers.keys()) {
                     val p = peers.getJSONObject(id)
-                    if (p.optBoolean("notify")) { send(p,"removed"); p.remove("notify") }
+                    if (p.optBoolean("notify") || (mailbox && force && p.optString("state")=="removed")) { send(p,"removed"); p.remove("notify") }
                 }
             }
         } else {
@@ -124,9 +146,17 @@ class StockSharing(private val repo: InventoryRepository, private val photos: Ph
             }
             require(peer.getString("pub")==pub)
             val seq = msg.getLong("seq")
-            if (seq<=peer.optLong("last",0)) return@write emptyList()
-            peer.put("last",seq)
-            if (peer.getString("state")!="removed") peer.put("name",alias)
+            // Retained snapshots, receipts and photo replies can arrive out of order.
+            // Use the authenticated inner type, never the untrusted routing hint.
+            val lane=if (kind=="data") msg.getJSONObject("body").getString("type") else kind
+            require(lane in setOf("join","removed","hello","ack","request","need","photos","stock"))
+            if (seq<=peer.optLong("last_"+lane,0)) return@write emptyList()
+            peer.put("last_"+lane,seq)
+            val newest=seq>peer.optLong("last",0)
+            if (newest) {
+                peer.put("last",seq)
+                if (peer.getString("state")!="removed") peer.put("name",alias)
+            }
             when {
                 session.host && peer.getString("state")=="removed" -> send(peer,"removed")
                 session.host && peer.getString("state")=="pending" -> status.value = "Ny forespørsel under Del lager"
@@ -144,13 +174,19 @@ class StockSharing(private val repo: InventoryRepository, private val photos: Ph
                             GroupAccess.name(list.getJSONObject(id).getString("name"))
                             require(list.getJSONObject(id).getString("state") in setOf("active","owner"))
                         }
-                        k.put("list",list)
+                        if (newest || !k.has("list")) k.put("list",list)
                         peer.put("state","active")
                     }
                     require(peer.getString("state")=="active")
                     val body = msg.getJSONObject("body")
                     require(body.getString("device")==sender)
+                    // Keep photo requests across worker shutdowns and process restarts.
+                    peer.optJSONArray("wanted")?.let { a ->
+                        requestedPhotos[sender]=(0 until a.length()).map { a.getString(it) }.toSet()
+                    }
                     deliver(exchangeStock(code,body.toString()))
+                    val wanted=requestedPhotos[sender]
+                    if (wanted==null) peer.remove("wanted") else peer.put("wanted",JSONArray(wanted.toList()))
                 }
             }
         }
@@ -282,7 +318,16 @@ class StockSharing(private val repo: InventoryRepository, private val photos: Ph
                     require(hash(other.encode().toString().toByteArray()) == remote)
                     state.merge(other)
                     val merged = state.inventory()
-                    val missing = pictureFiles(merged).filter { photos.file(it)?.isFile != true }.take(12)
+                    val allowed=pictureFiles(merged)
+                    message.optJSONObject("inline")?.let { files ->
+                        for (name in files.keys()) {
+                            if (name !in allowed || photos.file(name)?.isFile==true) continue
+                            val bytes=Base64.decode(files.getString(name),Base64.DEFAULT)
+                            require(hash(bytes)+".jpg"==name)
+                            putFile(requireNotNull(photos.file(name)),bytes)
+                        }
+                    }
+                    val missing = allowed.filter { photos.file(it)?.isFile != true }.take(12)
                     if (missing.isNotEmpty()) {
                         requestedPhotos[sender] = missing.toSet()
                         out.add(packet("need").put("names",JSONArray(missing)).toString())
@@ -300,11 +345,11 @@ class StockSharing(private val repo: InventoryRepository, private val photos: Ph
         val count = contacts.size
         val confirmed = contacts.values.count { it.digest == digest }
         status.value = when {
-            count == 0 -> if (session.host) "Tilkoblet nettet. Venter på medlemmer." else "Venter på eieren. Endringer er lagret på telefonen."
+            count == 0 -> if (session.host) "Venter på bekreftelse fra medlemmene." else "Venter på eieren. Endringer er lagret på telefonen."
             requestedPhotos.keys.any { it in contacts } -> "Henter bilder …"
             confirmed < count -> "Synkroniserer med gruppen · $confirmed av $count har bekreftet"
-            count == 1 -> "Synkronisert med 1 annen telefon"
-            else -> "Synkronisert med $count andre telefoner"
+            count == 1 -> "Én telefon har bekreftet samme lager"
+            else -> "$count telefoner har bekreftet samme lager"
         }
         return out
     }
