@@ -1,3 +1,11 @@
+# Matlager 1.8 · 7. desember 2026
+
+[Android-testene](https://github.com/Berlartwitch/matlager-android/actions/runs/47857350923) besto for `09b28b3fb54e1b420fce31ffe4692701a9d59be2`. Testene omfatter 30 ulike scenarioer på Android 15-emulator, blant annet språkbytte mellom alle fire språk, gjenåpning av skjermen, deling over internett og lokal synk uten internett. Enhetstestene kontrollerer også språkvalg, dynamiske tekster, produktnavn og datoformat.
+
+APK-en er en separat testinstallasjon med pakkenavn `no.berlar.matlager.sync18`. Signaturen og de fire personverntekstene i APK-en er kontrollert. Filen er 43 875 535 byte og har SHA-256 `5121e19d4520b7aac67086898af4f27ee4cccf9a4a541874f336b478779d1d15`.
+
+Versjonen er ikke prøvd på fysiske telefoner. Test gjerne tekstplass med stor skrift, påminnelser og en gruppe der telefonene bruker forskjellige språk.
+
 # Matlager 1.7 · 7. desember 2026
 
 [Android-kjøringen](https://github.com/Berlartwitch/matlager-android/actions/runs/47737652880) bygde versjon 1.7.0-beta1 fra `3180313d461ba88f8deb39471cb1c3a3d55a9473`. [Transporttestene](https://github.com/Berlartwitch/matlager-android/actions/runs/47737370336) brukte samme JavaScript og serveroppsett. APK-en er en separat testinstallasjon med pakkenavn `no.berlar.matlager.sync17`.
