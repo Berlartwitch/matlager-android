@@ -1,3 +1,20 @@
+# Matlager 1.9 · 8. desember 2026
+
+[Android-kjøring](https://github.com/Berlartwitch/matlager-android/actions/runs/47996724149) fra `e67f06c0b59c36afb009f39b873a1f1fcf50f27a`.
+
+- 31 ulike tester besto på Android 15-emulatoren. Tre av disse ble kjørt separat med eller uten nett. Testene omfatter valg av lokalt navnesøk uten overføring, språk, personverntekst, sikkerhetskopier, gruppedeling og bakgrunnssynk.
+- 43 enhetstester besto i ordinær kjøring. Den siste, et oppslag mot produktkatalogen, besto i egen kjøring. Lint rapporterte 28 advarsler og ingen feil i hver variant.
+- Den signerte AAB-filen ble kontrollert med bundletool 1.18.3. Pakken er `no.berlar.matlager.app`, versjon 1.9.0, kode 10 og mål-API 36. Alle 539 innholdsfiler har riktig opplastingssignatur. Generering av delpakker lyktes. Native biblioteker for arm64 og x86-64 besto statiske kontroller av ELF- og ZIP-justering for 16 KB.
+- Personvernerklæringen ble hentet uten innlogging og sammenlignet med alle fire språk i begge filer.
+- Test-APK-en har eget pakkenavn `no.berlar.matlager.app.test19` og separat testsignatur. Den kan installeres ved siden av butikkversjonen.
+
+| Fil | SHA-256 |
+| --- | --- |
+| Matlager-1.9.aab | `b0f5564ec74a5d487ffb53ff39abcb26055e0fbb6d7c18a616294d8e3b9188b4` |
+| Matlager-1.9-test.apk | `527bbdb910a4d9a3af7f8b0547e9747b541286c40b186e3642e996f865031c8b` |
+
+Testene på emulator bruker testvarianten. Den signerte butikkversjonen er ikke prøvd gjennom Play på fysiske telefoner. Test den i internsporet før bredere distribusjon. Se [veiledningen](PLAY.md).
+
 # Matlager 1.8 · 7. desember 2026
 
 [Android-testene](https://github.com/Berlartwitch/matlager-android/actions/runs/47857350923) besto for `09b28b3fb54e1b420fce31ffe4692701a9d59be2`. Testene omfatter 30 ulike scenarioer på Android 15-emulator, blant annet språkbytte mellom alle fire språk, gjenåpning av skjermen, deling over internett og lokal synk uten internett. Enhetstestene kontrollerer også språkvalg, dynamiske tekster, produktnavn og datoformat.
