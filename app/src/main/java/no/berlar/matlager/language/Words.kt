@@ -398,10 +398,10 @@ enum class Words(val nb: String, val en: String, val sv: String, val da: String)
         "Tjek overskredne datoer og datoer inden for %s dage."
     ),
     INVALID_INVITE(
-        "Bruk en ny delingskode fra Matlager 1.7 eller 1.8.",
-        "Use a new sharing code from Matlager 1.7 or 1.8.",
-        "Använd en ny delningskod från Matlager 1.7 eller 1.8.",
-        "Brug en ny delingskode fra Matlager 1.7 eller 1.8."
+        "Bruk en ny delingskode fra Matlager 1.7–1.9.",
+        "Use a new sharing code from Matlager 1.7–1.9.",
+        "Använd en ny delningskod från Matlager 1.7–1.9.",
+        "Brug en ny delingskode fra Matlager 1.7–1.9."
     ),
     USE_A_SECURE_SERVER_ADDRESS_STARTING(
         "Bruk en sikker serveradresse som begynner med wss://",
@@ -1880,10 +1880,10 @@ enum class Words(val nb: String, val en: String, val sv: String, val da: String)
         "Import bruger Matlagers kolonner. Eksisterende parti-id’er springes over. Rediger antal i appen."
     ),
     ABOUT(
-        "Matlager 1.8 beta · Produktnavn fra Open Food Facts (ODbL)",
-        "Matlager 1.8 beta · Product names from Open Food Facts (ODbL)",
-        "Matlager 1.8 beta · Produktnamn från Open Food Facts (ODbL)",
-        "Matlager 1.8 beta · Produktnavne fra Open Food Facts (ODbL)"
+        "Matlager 1.9 · Produktnavn fra Open Food Facts (ODbL)",
+        "Matlager 1.9 · Product names from Open Food Facts (ODbL)",
+        "Matlager 1.9 · Produktnamn från Open Food Facts (ODbL)",
+        "Matlager 1.9 · Produktnavne fra Open Food Facts (ODbL)"
     ),
     AUTOMATIC_BACKUPS(
         "Automatiske kopier",
@@ -2096,10 +2096,10 @@ enum class Words(val nb: String, val en: String, val sv: String, val da: String)
         "Gruppen bruger offentlige testservere."
     ),
     USE_THE_FULL_CODE_FROM_VERSION(
-        "Bruk hele koden fra versjon 1.7 eller 1.8.",
-        "Use the full code from version 1.7 or 1.8.",
-        "Använd hela koden från version 1.7 eller 1.8.",
-        "Brug hele koden fra version 1.7 eller 1.8."
+        "Bruk hele koden fra versjon 1.7–1.9.",
+        "Use the full code from version 1.7–1.9.",
+        "Använd hela koden från version 1.7–1.9.",
+        "Brug hele koden fra version 1.7–1.9."
     ),
     REQUEST_ACCESS(
         "Be om tilgang",
@@ -2448,6 +2448,60 @@ enum class Words(val nb: String, val en: String, val sv: String, val da: String)
         "Within one day",
         "Inom en dag",
         "Inden for én dag"
+    ),
+    LOOKUP(
+        "Automatisk navnesøk",
+        "Automatic name lookup",
+        "Automatisk namnsökning",
+        "Automatisk navnesøgning"
+    ),
+    LOOKUP_INFO(
+        "Hvis du tillater det, sender Matlager strekkoden for ukjente varer til Open Food Facts for å finne navnet. Tjenesten ser også IP-adressen din. Valget huskes på denne telefonen og kan endres i Innstillinger.",
+        "If you allow it, Matlager sends unknown barcodes to Open Food Facts to find product names. The service also sees your IP address. This phone remembers your choice. You can change it in Settings.",
+        "Om du tillåter det skickar Matlager okända streckkoder till Open Food Facts för att hitta produktnamn. Tjänsten ser även din IP-adress. Valet sparas på telefonen och kan ändras i Inställningar.",
+        "Hvis du tillader det, sender Matlager ukendte stregkoder til Open Food Facts for at finde produktnavne. Tjenesten ser også din IP-adresse. Valget gemmes på telefonen og kan ændres i Indstillinger."
+    ),
+    LOOKUP_ALLOW(
+        "Tillat navnesøk",
+        "Allow lookup",
+        "Tillåt namnsökning",
+        "Tillad navnesøgning"
+    ),
+    LOOKUP_LOCAL(
+        "Skriv navn selv",
+        "Enter names manually",
+        "Ange namn själv",
+        "Skriv navne selv"
+    ),
+    LOOKUP_ASK(
+        "Spør ved ukjent vare",
+        "Ask for unknown items",
+        "Fråga vid okänd vara",
+        "Spørg ved ukendt vare"
+    ),
+    POLICY(
+        "Personvernerklæring",
+        "Privacy policy",
+        "Integritetspolicy",
+        "Privatlivspolitik"
+    ),
+    ONLINE_POLICY(
+        "Åpne på nett",
+        "Open online",
+        "Öppna på webben",
+        "Åbn på nettet"
+    ),
+    SCAN_PRIVACY(
+        "Skanningen skjer på telefonen. Google ML Kit kan sende tekniske bruksdata, installasjons-ID og feildata til Google når du har nett.",
+        "Scanning runs on this phone. Google ML Kit may send technical usage data, installation IDs and diagnostics to Google when online.",
+        "Skanningen sker på telefonen. Google ML Kit kan skicka tekniska användningsdata, installations-ID och diagnostik till Google när du har internet.",
+        "Scanning sker på telefonen. Google ML Kit kan sende tekniske brugsdata, installations-id og fejldata til Google, når du har internet."
+    ),
+    RELAY_INFO(
+        "Ved nettdeling går krypterte oppdateringer via de offentlige testserverne EMQX og Eclipse Mosquitto, eller gruppens egen server. Serverne ser blant annet IP-adresse og tidspunkt. Testserverne kan være ustabile. Velg «Kun lokalnett» for å unngå dem.",
+        "Online sharing routes encrypted updates through the public EMQX and Eclipse Mosquitto test servers or your group’s server. Servers see details including IP address and time. Test servers can be unreliable. Select Local network only to avoid them.",
+        "Vid internetdelning skickas krypterade uppdateringar via de offentliga testservrarna EMQX och Eclipse Mosquitto eller gruppens egen server. Servrarna ser bland annat IP-adress och tidpunkt. Testservrarna kan vara instabila. Välj Enbart lokalt nätverk för att undvika dem.",
+        "Ved internetdeling sendes krypterede opdateringer via de offentlige testservere EMQX og Eclipse Mosquitto eller gruppens egen server. Serverne ser blandt andet IP-adresse og tidspunkt. Testserverne kan være ustabile. Vælg Kun lokalnetværk for at undgå dem."
     ),
     ONE_DAY_BODY(
         "Se varer med passert dato eller dato innen i morgen.",

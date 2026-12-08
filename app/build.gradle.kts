@@ -9,15 +9,23 @@ android {
     namespace = "no.berlar.matlager"
     compileSdk = 36
     defaultConfig {
-        applicationId = "no.berlar.matlager.sync18"
+        applicationId = "no.berlar.matlager.app"
         minSdk = 26
         targetSdk = 36
-        versionCode = 9
-        versionName = "1.8.0-beta1"
+        versionCode = 10
+        versionName = "1.9.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
     buildTypes {
-        release { isMinifyEnabled = false }
+        debug {
+            applicationIdSuffix = ".test19"
+            versionNameSuffix = "-test"
+            manifestPlaceholders["launcherName"] = "Matlager 1.9 test"
+        }
+        release {
+            isMinifyEnabled = false
+            manifestPlaceholders["launcherName"] = "Matlager"
+        }
     }
     val ciSigningKey = rootProject.file(".ci-signing/debug.keystore")
     if (ciSigningKey.exists()) {

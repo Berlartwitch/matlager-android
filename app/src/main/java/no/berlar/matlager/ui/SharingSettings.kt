@@ -46,7 +46,7 @@ import no.berlar.matlager.sync.*
         if (current==null) {
             if (status.key == Words.ACCESS_ENDED || status.key == Words.ACCESS_REMOVED) Text(status.render())
             Text(Words.ALL_APPROVED_MEMBERS_CAN_VIEW_AND())
-            Text(Words.INTERNET_SHARING_SENDS_ENCRYPTED_MESSAGES_VIA(),style=MaterialTheme.typography.bodySmall)
+            Text(Words.RELAY_INFO(),style=MaterialTheme.typography.bodySmall)
             val ready=!model.busy && profile!=null && name.trim()==profile?.name
             if (mode=="") {
                 Button({ mode="create" },enabled=ready) { Text(Words.CREATE_GROUP()) }

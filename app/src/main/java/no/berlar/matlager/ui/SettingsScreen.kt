@@ -22,6 +22,8 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import no.berlar.matlager.data.Inventory
+import no.berlar.matlager.data.LookupChoice
+import androidx.compose.foundation.text.selection.SelectionContainer
 import no.berlar.matlager.reminders.ReminderWorker
 import java.time.LocalDate
 
@@ -53,6 +55,19 @@ import java.time.LocalDate
                 }
             }
             Text(Words.LANGUAGE_HELP(), style = MaterialTheme.typography.bodySmall)
+        }
+        item { PrivacyInfo() }
+        item {
+            var lookup by remember { mutableStateOf(LookupChoice.read(context)) }
+            SelectField(Words.LOOKUP(), lookup.name, listOf(
+                LookupChoice.ASK.name to Words.LOOKUP_ASK(),
+                LookupChoice.LOCAL.name to Words.LOOKUP_LOCAL(),
+                LookupChoice.ONLINE.name to Words.LOOKUP_ALLOW()
+            )) { value ->
+                lookup = LookupChoice.valueOf(value)
+                lookup.save(context)
+            }
+            Text(Words.LOOKUP_INFO(), style = MaterialTheme.typography.bodySmall)
         }
         item { SharingSettings(model) }
         item { Text(Words.APPEARANCE(), style = MaterialTheme.typography.titleLarge) }
@@ -103,7 +118,6 @@ import java.time.LocalDate
         item { OutlinedButton({ csvExport.launch("Matlager-${LocalDate.now()}.csv") }, Modifier.fillMaxWidth().heightIn(min = 56.dp)) { Text(Words.EXPORT_CSV()) } }
         item { OutlinedButton({ csvImport.launch(arrayOf("text/*", "application/vnd.ms-excel", "application/octet-stream")) }, Modifier.fillMaxWidth().heightIn(min = 56.dp)) { Text(Words.IMPORT_CSV()) } }
         item { Text(Words.IMPORT_USES_MATLAGER_COLUMNS_EXISTING_BATCH(), style = MaterialTheme.typography.bodySmall) }
-        item { PrivacyInfo() }
         item { EraseStock(model,data) }
         item { Text(Words.ABOUT(), style = MaterialTheme.typography.labelLarge) }
     }
@@ -164,6 +178,20 @@ import java.time.LocalDate
 @Composable private fun PrivacyInfo() {
     var open by rememberSaveable { mutableStateOf(false) }
     val context=LocalContext.current
-    TextButton({ open=!open }) { Text(if (open) Words.HIDE_PRIVACY_INFORMATION() else Words.PRIVACY_AND_SHARING()) }
-    if (open) Text(remember { context.assets.open(AppLanguage.privacyFile()).bufferedReader().use { it.readText() } })
+    Column {
+        TextButton({ open = !open }) {
+            Text(if (open) Words.HIDE_PRIVACY_INFORMATION() else Words.POLICY())
+        }
+        if (open) {
+            val policy = remember { context.assets.open(AppLanguage.privacyFile()).bufferedReader().use { it.readText() } }
+            val online = "https://raw.githubusercontent.com/Berlartwitch/matlager-android/refs/heads/beta/1.9/PRIVACY.txt"
+            var showUrl by remember { mutableStateOf(false) }
+            TextButton({
+                try {
+                    context.startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse(online)))
+                } catch (_: android.content.ActivityNotFoundException) { showUrl = true }
+            }) { Text(Words.ONLINE_POLICY()) }
+            SelectionContainer { Text(if (showUrl) online + "\n\n" + policy else policy) }
+        }
+    }
 }

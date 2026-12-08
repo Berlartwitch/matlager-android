@@ -59,6 +59,7 @@ internal fun parseInvitation(raw:String):Pair<String,String> {
         else if (ContextCompat.checkSelfPermission(context,Manifest.permission.CAMERA)==PackageManager.PERMISSION_GRANTED) scanning=true
         else permission.launch(Manifest.permission.CAMERA)
     }) { Text(if (scanning) Words.CLOSE_CAMERA() else Words.SCAN_QR_CODE()) }
+    Text(Words.SCAN_PRIVACY(), style = MaterialTheme.typography.bodySmall)
     if (scanning) CameraPreview(Modifier.fillMaxWidth().height(280.dp),qr=true) { value ->
         val invitation=runCatching { parseInvitation(value) }.getOrNull()
         if (invitation==null) { error=Words.USE_THE_QR_CODE_ON_THE(); false }

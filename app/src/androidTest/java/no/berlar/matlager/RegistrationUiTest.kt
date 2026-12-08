@@ -66,6 +66,27 @@ class RegistrationUiTest {
             .executeShellCommand("screencap -p /sdcard/$name.png")).use { it.readBytes() }
     }
 
+    @Test fun unknownBarcodeOffersLocalEntryAndRemembersChoice() {
+        val app = screen.activity.application
+        val previous = LookupChoice.read(app)
+        try {
+            LookupChoice.ASK.save(app)
+            screen.onNodeWithText("Legg til vare").performClick()
+            screen.onNodeWithText("Strekkoden på pakken").performScrollTo().performTextInput("12345670")
+            hideKeyboard()
+            screen.onNodeWithText("Fortsett").performScrollTo().performClick()
+            screen.onNodeWithText("Tillat navnesøk").assertExists()
+            screen.onNodeWithText("Skriv navn selv").performScrollTo().performClick()
+            screen.waitForIdle()
+            assertEquals(LookupChoice.LOCAL, LookupChoice.read(app))
+            screen.activityRule.scenario.recreate()
+            screen.onNodeWithText("Produktnavn").assertExists()
+            screen.onNodeWithText("Tillat navnesøk").assertDoesNotExist()
+            screen.onNodeWithText("Produktnavn").performTextInput("Lokal test")
+            screen.onNodeWithText("Produktnavn").assertTextContains("Lokal test")
+        } finally { previous.save(app) }
+    }
+
     @Test fun scannerShortcutSavesWithoutBarcodeOrDateAndReusesProduct() {
         screen.onNodeWithText("Legg til vare").performClick()
         screen.onNodeWithText("Hold strekkoden foran kameraet").assertExists()

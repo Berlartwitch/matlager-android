@@ -169,7 +169,7 @@ class BackupService(private val context: Context, private val repository: Invent
             dao.setSettings((dao.settings() ?: AppSettings()).copy(lastLocationId=null))
         }
         context.getSystemService(android.app.NotificationManager::class.java).cancel(110)
-        val targets = listOf(photos.directory,File(context.filesDir,"sync-checkpoints")) +
+        val targets = listOf(photos.directory,File(context.filesDir,"sync-checkpoints"),File(context.cacheDir,"camera")) +
             (if (keepBackup) emptyList() else listOf(folder))
         val failed = targets.filter { it.exists() && !it.deleteRecursively() }
         photos.directory.mkdirs()

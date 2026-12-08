@@ -1,9 +1,18 @@
-Matlager 1.8 · Privatliv i betaversionen
-7. december 2026
+Matlager · Privatlivspolitik
+Version 1.9 · 8. december 2026
+no.berlar.matlager.app
 
-Du behøver ingen konto. Lager, billeder, visningsnavn, indstillinger og automatiske kopier ligger på telefonen. Kameraet bruges til stregkoder, invitationer og produktbilleder. QR-koden dannes på telefonen og kan indeholde ejerens lokale netværksadresse. Scanning sker på telefonen. Google ML Kit kan sende tekniske brugs- og fejldata, når der er internet.
+Udvikleren af Matlager (Berlartwitch på GitHub) tilbyder appen til lagerstyring. Du vælger selv, om du vil dele lageret. Appen har ingen reklamer eller brugerkonti. Brug gerne et kaldenavn. Undgå følsomme oplysninger i billeder, navne og kommentarer.
 
-Ved navnesøgning efter ukendte varer sendes stregkoden til Open Food Facts. Tjenesten ser også din IP-adresse. Du kan bruge appen uden internet og selv skrive navnet.
+Du behøver ingen konto. Lager, billeder, visningsnavn, indstillinger og automatiske kopier ligger på telefonen. Kameraet bruges til stregkoder, invitationer og produktbilleder. QR-koden dannes på telefonen og kan indeholde ejerens lokale netværksadresse. Scanning sker på telefonen.
+
+Scanning og navnesøgning
+
+Google ML Kit kan sende enheds- og appoplysninger, installationsidentifikatorer, scannerbrug, ydeevne og fejl til Google via HTTPS til diagnostik og brugsanalyse. Kamerabilleder behandles lokalt. Dette er uafhængigt af navnesøgning og deling.
+
+Før det første opslag vælger du, om appen skal søge automatisk. Hvis du tillader det, sendes understøttede ukendte stregkoder til Open Food Facts via HTTPS. Tjenesten ser din IP-adresse, appversion og de ønskede produktfelter. Skift valget under Indstillinger → Automatisk navnesøgning. Du kan altid skrive navnet selv.
+
+Deling og modtagere
 
 Deling er frivillig. På lokalnetværket bruger appen en kort gruppeidentifikator til at finde ejerens telefon og sender krypterede data direkte. Kun lokalnetværk slår servertrafik fra for lagersynkronisering. Produktopslag påvirkes ikke.
 
@@ -11,6 +20,23 @@ Du kan slå baggrundssynkronisering til på hver telefon. Ved internetdeling er 
 
 Ejeren godkender telefoner. Medlemmer kan læse og ændre hele lageret og se navne, registreringstid og kontrolkoder. Brugerne vælger selv navne. Oplysninger deles via ejerens telefon. Lager og billeder krypteres på telefonen før afsendelse. EMQX og Eclipse Mosquitto eller ejerens egen server formidler beskederne. Serveren kan se IP-adresse, tidspunkt, beskedstørrelse og kanal. Del koden privat.
 
+Deling omfatter billeder, placeringer, antal, datoer og kommentarer. Ved anmodning om adgang ser ejeren dit visningsnavn og din kontrolkode. Andre enheder på lokalnetværket kan se, at deling er tilgængelig. Serverne kan også se tekniske identifikatorer. Standardserverne er offentlige testtjenester uden driftsgaranti. Brug kun lokalnetværk eller en server, du stoler på. Eksterne tjenester kan behandle oplysninger i andre lande og har egne regler for logning og opbevaring.
+
+Opbevaring og sletning
+
 Fjernelse af et medlem stopper nye opdateringer. Modtagerne beholder tidligere oplysninger og kopier. Kontakt dem, hvis du ønsker kopier slettet. Vælg Slet lager for at tømme telefonen. Fjern markeringen, hvis lokale sikkerhedskopier også skal slettes. Afinstallation fjerner appens lokale data. Eksporterede ZIP- og CSV-filer skal slettes separat. De er ikke beskyttet med adgangskode.
 
-Spørgsmål om betatesten kan rettes til udvikleren af Matlager via den person, der gav dig testversionen.
+Ændringer opdaterer dagens lokale kopi. De seneste syv dage med kopier gemmes. En særskilt kopi før sletning kan gemmes, indtil den erstattes eller fjernes. Slettede poster kan findes i kopier, billeder og fortrydelseshistorik. Interne id’er forebygger dubletter. Slet lager bevarer profil og indstillinger. Ryd appdata i Android for at fjerne alle lokale appdata. Håndter selv originalbilleder og filer gemt andre steder. Ved eksport eller deling til en anden app gælder også dens vilkår.
+
+Kontakt og rettigheder
+
+Kontakt udvikleren via GitHub ved spørgsmål om privatliv, indsigt, rettelse eller sletning. Sager er offentlige og kan blive stående i historikken. Del aldrig personoplysninger, delingskoder eller sikkerhedskopier. Brug kontaktadressen i Google Play til private henvendelser. Angiv kun det nødvendige for at få svar. Udvikleren har ikke adgang til lageret på din telefon. Du kan klage til din databeskyttelsesmyndighed.
+
+https://github.com/Berlartwitch/matlager-android/issues/new
+
+Mere om tjenesterne
+https://developers.google.com/ml-kit/android-data-disclosure
+https://policies.google.com/privacy
+https://world.openfoodfacts.org/privacy
+https://www.emqx.com/en/mqtt/public-mqtt5-broker
+https://test.mosquitto.org/

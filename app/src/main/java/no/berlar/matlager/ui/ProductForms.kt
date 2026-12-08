@@ -62,7 +62,10 @@ import no.berlar.matlager.data.*
     var name by rememberSaveable(barcode) { mutableStateOf(existing?.name ?: "") }
     var nameEdited by rememberSaveable(barcode) { mutableStateOf(false) }
     var lookupMessage by rememberSaveable(barcode) { mutableStateOf("") }
-    LaunchedEffect(barcode, existing?.id) {
+    val context = LocalContext.current
+    var lookup by remember { mutableStateOf(LookupChoice.read(context)) }
+    LaunchedEffect(barcode, existing?.id, lookup) {
+        if (lookup != LookupChoice.ONLINE) return@LaunchedEffect
         if (existing == null && barcode != null && ProductLookup.supports(barcode) && !nameEdited && name.isBlank()) {
             lookupMessage = Words.LOOKING_UP_PRODUCT_NAME()
             val found = ProductLookup.findName(barcode)
@@ -84,6 +87,22 @@ import no.berlar.matlager.data.*
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).imePadding().padding(20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
         Text(if (existing == null) Words.NEW_PRODUCT() else Words.PRODUCT_RECOGNISED(), style = MaterialTheme.typography.titleLarge)
         Text(barcode?.let { Words.BARCODE(it) } ?: Words.NO_BARCODE(), style = MaterialTheme.typography.bodySmall)
+        if (lookup == LookupChoice.ASK && existing == null && barcode != null && ProductLookup.supports(barcode)) {
+            OutlinedCard(Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(14.dp)) {
+                    Text(Words.LOOKUP(), style = MaterialTheme.typography.titleMedium)
+                    Text(Words.LOOKUP_INFO(), style = MaterialTheme.typography.bodyMedium)
+                    Button({
+                        LookupChoice.ONLINE.save(context)
+                        lookup = LookupChoice.ONLINE
+                    }) { Text(Words.LOOKUP_ALLOW()) }
+                    TextButton({
+                        LookupChoice.LOCAL.save(context)
+                        lookup = LookupChoice.LOCAL
+                    }) { Text(Words.LOOKUP_LOCAL()) }
+                }
+            }
+        }
         OutlinedTextField(name, { if (it.length <= 200) { nameEdited = true; name = it } }, Modifier.fillMaxWidth(), label = { Text(Words.PRODUCT_NAME()) }, singleLine = true)
         if (!nameEdited && lookupMessage.isNotBlank()) Text(lookupMessage, style = MaterialTheme.typography.bodySmall)
         PhotoControls(model, image) { image = it }

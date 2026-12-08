@@ -35,7 +35,14 @@ class LanguageUiTest {
                 waitFor(title)
                 assertEquals(lang.tag, AppLanguage.choice(app))
                 assertEquals(lang.tag, screen.activity.resources.configuration.locales[0].language)
-                assertTrue(app.assets.open(AppLanguage.privacyFile()).bufferedReader().use { it.readText() }.contains("Open Food Facts"))
+                val policy = app.assets.open(AppLanguage.privacyFile()).bufferedReader().use { it.readText() }
+                for (term in listOf("Open Food Facts", "Google ML Kit", "EMQX", "Mosquitto",
+                    "no.berlar.matlager.app", "github.com/Berlartwitch/matlager-android/issues/new")) {
+                    assertTrue("Missing $term in $lang", policy.contains(term))
+                }
+                screen.onNodeWithText(Words.POLICY()).performClick()
+                screen.onNodeWithText(Words.ONLINE_POLICY()).assertExists()
+                screen.onNodeWithText(Words.HIDE_PRIVACY_INFORMATION()).performClick()
                 screen.onNodeWithContentDescription(Words.BACK()).performClick()
                 waitFor(add)
                 screen.onNodeWithContentDescription(title).performClick()

@@ -65,6 +65,7 @@ import java.util.concurrent.atomic.AtomicBoolean
                 }
             }
         }
+        Text(Words.SCAN_PRIVACY(), style = MaterialTheme.typography.bodySmall)
         Text(Words.ENTER_BARCODE(), style = MaterialTheme.typography.titleMedium)
         OutlinedTextField(manual, { if (it.length <= 128) manual = it }, Modifier.fillMaxWidth(), label = { Text(Words.BARCODE_ON_PACKAGE()) },
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Ascii), singleLine = true)

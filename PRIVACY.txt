@@ -1,0 +1,177 @@
+Matlager · Personvernerklæring / Privacy policy / Integritetspolicy / Privatlivspolitik
+Norsk · English · Svenska · Dansk
+
+Matlager · Personvernerklæring
+Versjon 1.9 · 8. desember 2026
+no.berlar.matlager.app
+
+Utvikleren av Matlager (Berlartwitch på GitHub) tilbyr appen for å holde oversikt over varer. Du bestemmer selv om du vil dele lageret. Appen har ingen annonser eller brukerkonto. Bruk gjerne et kallenavn. Unngå sensitive opplysninger i bilder, navn og kommentarer.
+
+Du trenger ingen konto. Lager, bilder, visningsnavn, innstillinger og automatiske kopier ligger i appen på telefonen. Kameraet brukes til strekkoder, invitasjoner og produktbilder. QR-koden lages på telefonen og kan inneholde eierens lokale nettverksadresse. Selve skanningen skjer på telefonen.
+
+Skanning og navnesøk
+
+Google ML Kit kan sende opplysninger om enhet og app, installasjonsidentifikatorer, skannerbruk, ytelse og feil til Google over HTTPS for diagnostikk og bruksanalyse. Selve kamerabildet behandles lokalt. Dette er uavhengig av navnesøk og deling.
+
+Før første oppslag velger du om appen skal søke automatisk. Hvis du tillater det, sendes ukjente produktstrekkoder som støttes, til Open Food Facts via HTTPS. Tjenesten ser IP-adresse, appversjon og hvilke produktopplysninger som etterspørres. Endre valget under Innstillinger → Automatisk navnesøk. Du kan alltid skrive navnet selv.
+
+Deling og mottakere
+
+Deling er frivillig. På lokalnettet bruker appen en kort gruppeidentifikator for å finne eierens telefon og sender krypterte data direkte. «Kun lokalnett» slår av servertrafikk for lagersynk. Valget gjelder ikke produktoppslag.
+
+Du kan aktivere bakgrunnssynk på hver telefon. Ved nettdeling er mellomlagring på som standard. Appen ber serveren beholde krypterte oppdateringer i opptil 24 timer per sending. En ny sending starter en ny periode. Vi kan ikke garantere sletting eller tilgjengelighet hos eksterne tjenester. Slå av mellomlagring før deling hvis du bare vil sende direkte. Tidligere meldinger kan fortsatt bli levert.
+
+Eieren godkjenner telefoner. Medlemmer kan lese og endre hele lageret og se navn, registreringstid og kontrollkoder. Navn velges av brukerne. Opplysninger deles via eierens telefon. Lager og bilder krypteres på telefonen før sending. EMQX og Eclipse Mosquitto, eller en server eieren velger, formidler meldingene. Serveren kan se IP-adresse, tidspunkt, meldingsstørrelse og kanal. Del koden privat.
+
+Deling omfatter også bilder, plasseringer, antall, datoer og kommentarer. Ved forespørsel om tilgang ser eieren visningsnavn og kontrollkode. Andre på lokalnettet kan se at en deling er tilgjengelig. Meldingsserverne kan også se tekniske identifikatorer. Standardserverne er offentlige testtjenester uten garanti for drift. Bruk kun lokalnett eller en server du stoler på. Eksterne tjenester kan behandle opplysninger i andre land og har egne regler for logger og lagringstid.
+
+Lagring og sletting
+
+Fjerning stopper nye oppdateringer. Allerede mottatte opplysninger og kopier blir hos mottakerne. Kontakt dem hvis du vil at de skal fjerne kopier. Velg Slett lager for å tømme telefonen. Fjern avkrysningen hvis lokale sikkerhetskopier også skal slettes. Avinstallering fjerner appens lokale data. ZIP og CSV som du har eksportert, må slettes separat. Slike filer er ikke passordbeskyttet.
+
+Ved endringer lagres en lokal kopi for dagen. De sju siste dagene med kopier beholdes. En egen kopi før sletting kan beholdes til den erstattes eller fjernes. Enkeltvarer du sletter kan fortsatt finnes i kopier, bilder og angrehistorikk. Appen beholder også interne ID-er for å unngå duplikater. Slett lager beholder profil og innstillinger. For å fjerne alle lokale appdata kan du tømme appdata i Android. Originalbilder og filer du har lagret andre steder må du håndtere selv. Ved deling eller eksport til en annen app gjelder også mottakerens vilkår.
+
+Kontakt og rettigheter
+
+For spørsmål om personvern, innsyn, retting eller sletting kan du kontakte utvikleren via GitHub. Henvendelser der er offentlige og kan bli liggende i sakshistorikken. Ikke legg ut personopplysninger, delingskoder eller sikkerhetskopier. Bruk kontaktadressen i Google Play for private henvendelser. Oppgi bare det som trengs for å få svar. Utvikleren har ikke tilgang til lageret på telefonen. Du kan også klage til relevant personvernmyndighet.
+
+https://github.com/Berlartwitch/matlager-android/issues/new
+
+Mer om tjenestene
+https://developers.google.com/ml-kit/android-data-disclosure
+https://policies.google.com/privacy
+https://world.openfoodfacts.org/privacy
+https://www.emqx.com/en/mqtt/public-mqtt5-broker
+https://test.mosquitto.org/
+
+
+Matlager · Privacy policy
+Version 1.9 · 8 December 2026
+no.berlar.matlager.app
+
+The Matlager developer (Berlartwitch on GitHub) provides the app to manage inventory. Sharing is optional. There are no ads or user accounts. You can use a nickname. Avoid sensitive information in photos, names and notes.
+
+No account is required. Inventory, photos, display name, settings and automatic backups are stored on your phone. The camera reads barcodes and invitations and takes product photos. Your phone creates the QR code, which can include the owner’s local network address. Scanning happens on the phone.
+
+Scanning and product lookup
+
+Google ML Kit may send device and app information, installation identifiers, scanner usage, performance and errors to Google over HTTPS for diagnostics and usage analytics. Camera frames are processed locally. This is independent of product lookup and sharing.
+
+Before the first lookup you choose whether to enable automatic searches. If enabled, supported unknown barcodes go to Open Food Facts over HTTPS. The service sees your IP address, app version and requested product fields. Change this under Settings → Automatic name lookup. You can always enter names manually.
+
+Sharing and recipients
+
+Sharing is optional. On a local network the app uses a short group identifier to find the owner’s phone and sends encrypted data directly. Local network only disables server traffic for inventory sync. Product lookup is separate.
+
+You can enable background sync on each phone. Internet sharing uses temporary storage by default. Each send asks the server to keep encrypted updates for up to 24 hours. Sending again restarts that period. We cannot guarantee deletion or availability on external services. Turn off temporary storage before sharing for live delivery only. Earlier messages may still arrive.
+
+The owner approves phones. Members can read and edit the whole inventory and see names, entry times and verification codes. Users choose their own names. The owner’s phone forwards updates. Inventory and photos are encrypted on the phone before sending. EMQX and Eclipse Mosquitto, or the owner’s chosen server, relay messages. Servers can see IP addresses, times, message sizes and channels. Share the code privately.
+
+Sharing includes photos, locations, quantities, dates and notes. When you request access, the owner sees your display name and verification code. Other devices on the local network may see that sharing is available. Relay servers can also see technical identifiers. Default relays are public test services with no uptime guarantee. Use local networking only or a server you trust. External services may process data in other countries and set their own logging and retention periods.
+
+Retention and deletion
+
+Removing a member stops new updates. Recipients keep previously received data and copies. Contact them to request deletion. Choose Delete inventory to clear this phone. Untick the backup option to delete local backups too. Uninstalling removes local app data. Exported ZIP and CSV files must be deleted separately. They have no password protection.
+
+Changes update a daily local backup. The last seven days with backups are kept. An optional pre-deletion copy remains until replaced or removed. Deleted entries may persist in backups, images and undo history. Internal IDs help prevent duplicates. Delete inventory keeps your profile and settings. Clear app storage in Android to remove all local app data. Manage original photos and files saved elsewhere separately. When exporting or sharing to another app, its terms also apply.
+
+Contact and rights
+
+For privacy questions, access, correction or deletion, contact the developer on GitHub. Issues are public and may stay in the issue history. Never post personal information, sharing codes or backups. Use the Google Play contact email for private requests. Provide only the details needed for a reply. The developer cannot access inventory on your phone. You may complain to your local data protection authority.
+
+https://github.com/Berlartwitch/matlager-android/issues/new
+
+More about the services
+https://developers.google.com/ml-kit/android-data-disclosure
+https://policies.google.com/privacy
+https://world.openfoodfacts.org/privacy
+https://www.emqx.com/en/mqtt/public-mqtt5-broker
+https://test.mosquitto.org/
+
+
+Matlager · Integritetspolicy
+Version 1.9 · 8 december 2026
+no.berlar.matlager.app
+
+Utvecklaren av Matlager (Berlartwitch på GitHub) erbjuder appen för lagerhantering. Du väljer själv om du vill dela lagret. Appen saknar reklam och användarkonton. Använd gärna ett smeknamn. Undvik känsliga uppgifter i bilder, namn och kommentarer.
+
+Du behöver inget konto. Lager, bilder, visningsnamn, inställningar och automatiska kopior finns på telefonen. Kameran används för streckkoder, inbjudningar och produktbilder. QR-koden skapas på telefonen och kan innehålla ägarens lokala nätverksadress. Skanningen sker på telefonen.
+
+Skanning och namnsökning
+
+Google ML Kit kan skicka enhets- och appuppgifter, installationsidentifierare, skanneranvändning, prestanda och fel till Google via HTTPS för diagnostik och användningsanalys. Kamerabilder behandlas lokalt. Detta är oberoende av namnsökning och delning.
+
+Före den första sökningen väljer du om appen ska söka automatiskt. Om du tillåter det skickas okända streckkoder som stöds till Open Food Facts via HTTPS. Tjänsten ser din IP-adress, appversion och vilka produktuppgifter som efterfrågas. Ändra valet under Inställningar → Automatisk namnsökning. Du kan alltid skriva namnet själv.
+
+Delning och mottagare
+
+Delning är frivillig. I det lokala nätverket använder appen en kort gruppidentifierare för att hitta ägarens telefon och skickar krypterade data direkt. Enbart lokalt nätverk stänger av servertrafik för lagersynk. Produktsökning påverkas inte.
+
+Du kan aktivera bakgrundssynk på varje telefon. Vid internetdelning är mellanlagring aktiverad som standard. Servern ombeds spara krypterade uppdateringar i upp till 24 timmar per sändning. En ny sändning startar en ny period. Vi kan inte garantera radering eller tillgänglighet hos externa tjänster. Stäng av mellanlagring före delning om du bara vill skicka direkt. Tidigare meddelanden kan fortfarande komma fram.
+
+Ägaren godkänner telefoner. Medlemmar kan läsa och ändra hela lagret och se namn, registreringstid och kontrollkoder. Användarna väljer själva namn. Uppgifter delas via ägarens telefon. Lager och bilder krypteras på telefonen innan de skickas. EMQX och Eclipse Mosquitto eller ägarens egen server förmedlar meddelandena. Servern kan se IP-adress, tidpunkt, meddelandestorlek och kanal. Dela koden privat.
+
+Delningen omfattar bilder, platser, antal, datum och kommentarer. När du begär åtkomst ser ägaren ditt visningsnamn och din kontrollkod. Andra enheter i det lokala nätverket kan se att delning är tillgänglig. Servrarna kan också se tekniska identifierare. Standardservrarna är offentliga testtjänster utan driftgaranti. Använd enbart lokalt nätverk eller en server du litar på. Externa tjänster kan behandla uppgifter i andra länder och har egna regler för loggar och lagringstid.
+
+Lagring och radering
+
+Om en medlem tas bort stoppas nya uppdateringar. Mottagarna behåller tidigare uppgifter och kopior. Kontakta dem om du vill att de tar bort kopior. Välj Ta bort lager för att tömma telefonen. Avmarkera alternativet om du även vill ta bort lokala säkerhetskopior. Avinstallation tar bort appens lokala data. Exporterade ZIP- och CSV-filer måste tas bort separat. De är inte lösenordsskyddade.
+
+Ändringar uppdaterar dagens lokala kopia. De senaste sju dagarna med kopior sparas. En särskild kopia före borttagning kan sparas tills den ersätts eller tas bort. Raderade poster kan finnas kvar i kopior, bilder och ångrahistorik. Interna ID:n förhindrar dubbletter. Ta bort lager behåller profil och inställningar. Rensa appdata i Android för att ta bort alla lokala appdata. Hantera originalbilder och filer som sparats på andra platser separat. När du exporterar eller delar till en annan app gäller även dess villkor.
+
+Kontakt och rättigheter
+
+Kontakta utvecklaren via GitHub för frågor om integritet, tillgång, rättelse eller radering. Ärenden är offentliga och kan ligga kvar i historiken. Lägg aldrig ut personuppgifter, delningskoder eller kopior. Använd kontaktadressen i Google Play för privata frågor. Ange bara det som behövs för att få svar. Utvecklaren har inte åtkomst till lagret på din telefon. Du kan klaga hos din dataskyddsmyndighet.
+
+https://github.com/Berlartwitch/matlager-android/issues/new
+
+Mer om tjänsterna
+https://developers.google.com/ml-kit/android-data-disclosure
+https://policies.google.com/privacy
+https://world.openfoodfacts.org/privacy
+https://www.emqx.com/en/mqtt/public-mqtt5-broker
+https://test.mosquitto.org/
+
+
+Matlager · Privatlivspolitik
+Version 1.9 · 8. december 2026
+no.berlar.matlager.app
+
+Udvikleren af Matlager (Berlartwitch på GitHub) tilbyder appen til lagerstyring. Du vælger selv, om du vil dele lageret. Appen har ingen reklamer eller brugerkonti. Brug gerne et kaldenavn. Undgå følsomme oplysninger i billeder, navne og kommentarer.
+
+Du behøver ingen konto. Lager, billeder, visningsnavn, indstillinger og automatiske kopier ligger på telefonen. Kameraet bruges til stregkoder, invitationer og produktbilleder. QR-koden dannes på telefonen og kan indeholde ejerens lokale netværksadresse. Scanning sker på telefonen.
+
+Scanning og navnesøgning
+
+Google ML Kit kan sende enheds- og appoplysninger, installationsidentifikatorer, scannerbrug, ydeevne og fejl til Google via HTTPS til diagnostik og brugsanalyse. Kamerabilleder behandles lokalt. Dette er uafhængigt af navnesøgning og deling.
+
+Før det første opslag vælger du, om appen skal søge automatisk. Hvis du tillader det, sendes understøttede ukendte stregkoder til Open Food Facts via HTTPS. Tjenesten ser din IP-adresse, appversion og de ønskede produktfelter. Skift valget under Indstillinger → Automatisk navnesøgning. Du kan altid skrive navnet selv.
+
+Deling og modtagere
+
+Deling er frivillig. På lokalnetværket bruger appen en kort gruppeidentifikator til at finde ejerens telefon og sender krypterede data direkte. Kun lokalnetværk slår servertrafik fra for lagersynkronisering. Produktopslag påvirkes ikke.
+
+Du kan slå baggrundssynkronisering til på hver telefon. Ved internetdeling er midlertidig lagring slået til som standard. Serveren bedes gemme krypterede opdateringer i op til 24 timer pr. afsendelse. En ny afsendelse starter en ny periode. Vi kan ikke garantere sletning eller tilgængelighed hos eksterne tjenester. Slå midlertidig lagring fra før deling, hvis du kun vil sende direkte. Tidligere beskeder kan stadig nå frem.
+
+Ejeren godkender telefoner. Medlemmer kan læse og ændre hele lageret og se navne, registreringstid og kontrolkoder. Brugerne vælger selv navne. Oplysninger deles via ejerens telefon. Lager og billeder krypteres på telefonen før afsendelse. EMQX og Eclipse Mosquitto eller ejerens egen server formidler beskederne. Serveren kan se IP-adresse, tidspunkt, beskedstørrelse og kanal. Del koden privat.
+
+Deling omfatter billeder, placeringer, antal, datoer og kommentarer. Ved anmodning om adgang ser ejeren dit visningsnavn og din kontrolkode. Andre enheder på lokalnetværket kan se, at deling er tilgængelig. Serverne kan også se tekniske identifikatorer. Standardserverne er offentlige testtjenester uden driftsgaranti. Brug kun lokalnetværk eller en server, du stoler på. Eksterne tjenester kan behandle oplysninger i andre lande og har egne regler for logning og opbevaring.
+
+Opbevaring og sletning
+
+Fjernelse af et medlem stopper nye opdateringer. Modtagerne beholder tidligere oplysninger og kopier. Kontakt dem, hvis du ønsker kopier slettet. Vælg Slet lager for at tømme telefonen. Fjern markeringen, hvis lokale sikkerhedskopier også skal slettes. Afinstallation fjerner appens lokale data. Eksporterede ZIP- og CSV-filer skal slettes separat. De er ikke beskyttet med adgangskode.
+
+Ændringer opdaterer dagens lokale kopi. De seneste syv dage med kopier gemmes. En særskilt kopi før sletning kan gemmes, indtil den erstattes eller fjernes. Slettede poster kan findes i kopier, billeder og fortrydelseshistorik. Interne id’er forebygger dubletter. Slet lager bevarer profil og indstillinger. Ryd appdata i Android for at fjerne alle lokale appdata. Håndter selv originalbilleder og filer gemt andre steder. Ved eksport eller deling til en anden app gælder også dens vilkår.
+
+Kontakt og rettigheder
+
+Kontakt udvikleren via GitHub ved spørgsmål om privatliv, indsigt, rettelse eller sletning. Sager er offentlige og kan blive stående i historikken. Del aldrig personoplysninger, delingskoder eller sikkerhedskopier. Brug kontaktadressen i Google Play til private henvendelser. Angiv kun det nødvendige for at få svar. Udvikleren har ikke adgang til lageret på din telefon. Du kan klage til din databeskyttelsesmyndighed.
+
+https://github.com/Berlartwitch/matlager-android/issues/new
+
+Mere om tjenesterne
+https://developers.google.com/ml-kit/android-data-disclosure
+https://policies.google.com/privacy
+https://world.openfoodfacts.org/privacy
+https://www.emqx.com/en/mqtt/public-mqtt5-broker
+https://test.mosquitto.org/

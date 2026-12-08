@@ -1,9 +1,18 @@
-Matlager 1.8 · Beta privacy information
-7 December 2026
+Matlager · Privacy policy
+Version 1.9 · 8 December 2026
+no.berlar.matlager.app
 
-No account is required. Inventory, photos, display name, settings and automatic backups are stored on your phone. The camera reads barcodes and invitations and takes product photos. Your phone creates the QR code, which can include the owner’s local network address. Scanning happens on the phone. Google ML Kit may send technical usage and error data when online.
+The Matlager developer (Berlartwitch on GitHub) provides the app to manage inventory. Sharing is optional. There are no ads or user accounts. You can use a nickname. Avoid sensitive information in photos, names and notes.
 
-Looking up an unknown product sends its barcode to Open Food Facts, which also sees your IP address. You can work offline and enter names yourself.
+No account is required. Inventory, photos, display name, settings and automatic backups are stored on your phone. The camera reads barcodes and invitations and takes product photos. Your phone creates the QR code, which can include the owner’s local network address. Scanning happens on the phone.
+
+Scanning and product lookup
+
+Google ML Kit may send device and app information, installation identifiers, scanner usage, performance and errors to Google over HTTPS for diagnostics and usage analytics. Camera frames are processed locally. This is independent of product lookup and sharing.
+
+Before the first lookup you choose whether to enable automatic searches. If enabled, supported unknown barcodes go to Open Food Facts over HTTPS. The service sees your IP address, app version and requested product fields. Change this under Settings → Automatic name lookup. You can always enter names manually.
+
+Sharing and recipients
 
 Sharing is optional. On a local network the app uses a short group identifier to find the owner’s phone and sends encrypted data directly. Local network only disables server traffic for inventory sync. Product lookup is separate.
 
@@ -11,6 +20,23 @@ You can enable background sync on each phone. Internet sharing uses temporary st
 
 The owner approves phones. Members can read and edit the whole inventory and see names, entry times and verification codes. Users choose their own names. The owner’s phone forwards updates. Inventory and photos are encrypted on the phone before sending. EMQX and Eclipse Mosquitto, or the owner’s chosen server, relay messages. Servers can see IP addresses, times, message sizes and channels. Share the code privately.
 
+Sharing includes photos, locations, quantities, dates and notes. When you request access, the owner sees your display name and verification code. Other devices on the local network may see that sharing is available. Relay servers can also see technical identifiers. Default relays are public test services with no uptime guarantee. Use local networking only or a server you trust. External services may process data in other countries and set their own logging and retention periods.
+
+Retention and deletion
+
 Removing a member stops new updates. Recipients keep previously received data and copies. Contact them to request deletion. Choose Delete inventory to clear this phone. Untick the backup option to delete local backups too. Uninstalling removes local app data. Exported ZIP and CSV files must be deleted separately. They have no password protection.
 
-For beta questions, contact the Matlager developer through the person who gave you the test version.
+Changes update a daily local backup. The last seven days with backups are kept. An optional pre-deletion copy remains until replaced or removed. Deleted entries may persist in backups, images and undo history. Internal IDs help prevent duplicates. Delete inventory keeps your profile and settings. Clear app storage in Android to remove all local app data. Manage original photos and files saved elsewhere separately. When exporting or sharing to another app, its terms also apply.
+
+Contact and rights
+
+For privacy questions, access, correction or deletion, contact the developer on GitHub. Issues are public and may stay in the issue history. Never post personal information, sharing codes or backups. Use the Google Play contact email for private requests. Provide only the details needed for a reply. The developer cannot access inventory on your phone. You may complain to your local data protection authority.
+
+https://github.com/Berlartwitch/matlager-android/issues/new
+
+More about the services
+https://developers.google.com/ml-kit/android-data-disclosure
+https://policies.google.com/privacy
+https://world.openfoodfacts.org/privacy
+https://www.emqx.com/en/mqtt/public-mqtt5-broker
+https://test.mosquitto.org/

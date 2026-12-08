@@ -36,9 +36,10 @@ object ProductLookup {
         val url = URL("https://world.openfoodfacts.org/api/v2/product/$code.json?product_type=all&fields=${fields.joinToString(",")}")
         val connection = url.openConnection() as HttpsURLConnection
         try {
+            connection.instanceFollowRedirects = false
             connection.connectTimeout = 3500
             connection.readTimeout = 4000
-            connection.setRequestProperty("User-Agent", "Matlager/1.8 (https://github.com/Berlartwitch/matlager-android)")
+            connection.setRequestProperty("User-Agent", "Matlager/1.9 (https://github.com/Berlartwitch/matlager-android)")
             if (connection.responseCode != 200) return@withContext null
             connection.inputStream.bufferedReader(Charsets.UTF_8).use { readName(it.readText()) }
         } catch (_: IOException) { null }
