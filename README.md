@@ -4,6 +4,7 @@ Android-prosjektet ligger i roten. iPhone- og iPad-versjonen ligger i [ios](ios/
 
 | Versjon | Kilde | Innhold |
 | --- | --- | --- |
+| 1.9 | [Android](https://github.com/Berlartwitch/matlager-android/tree/beta/1.9) | Google Play-test, offentlig personvernerklæring og valgfritt navnesøk. |
 | 1.8 beta | [Android](https://github.com/Berlartwitch/matlager-android/tree/beta/1.8) | Norsk bokmål, engelsk, svensk og dansk. |
 | 1.7 beta | [Android](https://github.com/Berlartwitch/matlager-android/tree/beta/1.7) | Lokalnett uten internett, QR-kode, bakgrunnssynk og kryptert mellomlagring. |
 | 1.6 familiebeta | [Android](https://github.com/Berlartwitch/matlager-android/tree/beta/1.6) | Godkjenn og fjern telefoner, se hvem som la inn varer, gjenopprett lokale kopier og slett lageret på én telefon. |
@@ -13,6 +14,16 @@ Android-prosjektet ligger i roten. iPhone- og iPad-versjonen ligger i [ios](ios/
 | 1.2.0 | [Hovedgren](https://github.com/Berlartwitch/matlager-android/tree/main) | Automatisk datoformatering på Android og iOS. Tast `121229` for `12.12.29`. |
 | 1.1.0 | [Android](https://github.com/Berlartwitch/matlager-android/tree/v1.1.0) · [iOS](https://github.com/Berlartwitch/matlager-android/tree/v1.1.0-ios/ios) | Valgfri dato, kalender og registrering uten strekkode. |
 | 1.0.0 | [Android](https://github.com/Berlartwitch/matlager-android/tree/v1.0.0) | Første Android-versjon. |
+
+## Matlager 1.9 for Android
+
+[Google Play og datasikkerhet](PLAY.md) · [Personvernerklæring](https://raw.githubusercontent.com/Berlartwitch/matlager-android/refs/heads/beta/1.9/PRIVACY.txt) · [Teststatus](TESTSTATUS.md)
+
+Google Play-utgaven bruker `no.berlar.matlager.app`, versjon 1.9.0 og kode 10. Den separate test-APK-en bruker `no.berlar.matlager.app.test19`. Begge kan ligge ved siden av 1.8. Appen spør før den sender en ukjent strekkode til navnesøk. Endre valget i innstillingene. Språk, datoformat, sikkerhetskopier og deling fra 1.8 er videreført.
+
+**Flytting** La alle enheter synke ferdig. Eksporter en ZIP fra den gamle appen og kontroller lageret etter gjenoppretting. Flytter hele gruppen, gjenopprett bare hos eieren. Opprett ny gruppe og inviter de andre med tomme installasjoner. Ved bytte av bare én medlemstelefon kan eieren godkjenne den nye installasjonen i eksisterende gruppe. Fjern gammel tilgang når alt stemmer. Velg bakgrunnssynk på nytt. Behold gammel app til du har kontrollert dataene.
+
+Ved bygging lager GitHub Actions en usignert AAB. Signer lokalt med privat opplastingsnøkkel før opplasting. Hold nøkler og passord utenfor prosjektet.
 
 ## Språk i Android 1.8
 
