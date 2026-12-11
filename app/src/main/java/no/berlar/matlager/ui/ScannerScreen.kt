@@ -37,7 +37,6 @@ import com.google.mlkit.vision.barcode.BarcodeScanning
 import com.google.mlkit.vision.barcode.common.Barcode
 import com.google.mlkit.vision.barcode.BarcodeScannerOptions
 import com.google.mlkit.vision.common.InputImage
-import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicBoolean
 
 @Composable fun ScannerScreen(model: MatlagerViewModel, takeOut: Boolean) {
@@ -87,7 +86,6 @@ import java.util.concurrent.atomic.AtomicBoolean
     var retry by remember { mutableIntStateOf(0) }
     DisposableEffect(lifecycleOwner, retry, qr) {
         error = null
-        val executor = Executors.newSingleThreadExecutor()
         val mainExecutor = ContextCompat.getMainExecutor(context)
         val formats=BarcodeScannerOptions.Builder()
         if (qr) formats.setBarcodeFormats(Barcode.FORMAT_QR_CODE)
@@ -98,12 +96,15 @@ import java.util.concurrent.atomic.AtomicBoolean
         var provider: ProcessCameraProvider? = null
         val preview = Preview.Builder().build().also { it.setSurfaceProvider(previewView.surfaceProvider) }
         val analysis = ImageAnalysis.Builder().setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST).build()
-        analysis.setAnalyzer(executor, object : ImageAnalysis.Analyzer {
+        // ML Kit decodes asynchronously. Serialize frame ownership and teardown on the main executor.
+        var processing = false
+        analysis.setAnalyzer(mainExecutor, object : ImageAnalysis.Analyzer {
             @androidx.camera.core.ExperimentalGetImage
             override fun analyze(proxy: ImageProxy) {
                 val image = proxy.image
                 if (image == null || delivered.get() || disposed.get()) { proxy.close(); return }
                 try {
+                    processing = true
                     detector.process(InputImage.fromMediaImage(image, proxy.imageInfo.rotationDegrees))
                         .addOnSuccessListener(mainExecutor) { barcodes ->
                             val code = barcodes.firstOrNull { !it.rawValue.isNullOrBlank() }?.rawValue
@@ -112,8 +113,12 @@ import java.util.concurrent.atomic.AtomicBoolean
                             }
                         }
                         .addOnFailureListener(mainExecutor) { if (!disposed.get()) error = Words.COULD_NOT_READ_CAMERA_TRY_AGAIN() }
-                        .addOnCompleteListener { proxy.close() }
-                } catch (_: Exception) { proxy.close() }
+                        .addOnCompleteListener(mainExecutor) {
+                            proxy.close()
+                            processing = false
+                            if (disposed.get()) detector.close()
+                        }
+                } catch (_: Exception) { processing = false; proxy.close() }
             }
         })
         providerFuture.addListener({
@@ -125,7 +130,8 @@ import java.util.concurrent.atomic.AtomicBoolean
         }, mainExecutor)
         onDispose {
             disposed.set(true); analysis.clearAnalyzer(); provider?.unbind(preview, analysis)
-            camera = null; detector.close(); executor.shutdown()
+            camera = null
+            if (!processing) detector.close()
         }
     }
     Box(modifier.background(Color.Black), contentAlignment = Alignment.BottomCenter) {

@@ -4,7 +4,6 @@ import no.berlar.matlager.language.*
 
 import android.Manifest
 import android.content.pm.PackageManager
-import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
@@ -26,16 +25,15 @@ import no.berlar.matlager.data.*
 
 @Composable fun PhotoControls(model: MatlagerViewModel, name: String?, changed: (String?) -> Unit) {
     val context = LocalContext.current
-    var cameraUri by rememberSaveable { mutableStateOf<String?>(null) }
-    val camera = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { success ->
-        if (success) cameraUri?.let { model.importPhoto(Uri.parse(it)) { filename -> changed(filename) } }
-    }
-    fun openCamera() {
-        try { val uri = model.photos.cameraUri(); cameraUri = uri.toString(); camera.launch(uri) }
-        catch (_: Exception) { model.notify(Words.COULD_NOT_OPEN_CAMERA_CHOOSE_A()) }
+    var takingPhoto by rememberSaveable { mutableStateOf(false) }
+    if (takingPhoto) {
+        ProductCamera(model.photos, onDismiss = { takingPhoto = false }) { filename ->
+            changed(filename)
+            takingPhoto = false
+        }
     }
     val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { allowed ->
-        if (allowed) openCamera() else model.notify(Words.CAMERA_ACCESS_DENIED_YOU_CAN_CHOOSE())
+        if (allowed) takingPhoto = true else model.notify(Words.CAMERA_ACCESS_DENIED_YOU_CAN_CHOOSE())
     }
     val gallery = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
         if (uri != null) model.importPhoto(uri) { changed(it) }
@@ -44,7 +42,7 @@ import no.berlar.matlager.data.*
         ProductImage(null, model, Modifier.size(110.dp), imageName = name)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             OutlinedButton({
-                if (ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) openCamera()
+                if (ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) takingPhoto = true
                 else permission.launch(Manifest.permission.CAMERA)
             }) { Icon(Icons.Outlined.PhotoCamera, null); Spacer(Modifier.width(6.dp)); Text(Words.TAKE_PHOTO()) }
             OutlinedButton({ gallery.launch("image/*") }) { Text(Words.CHOOSE_PHOTO()) }

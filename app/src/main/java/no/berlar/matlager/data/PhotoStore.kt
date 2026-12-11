@@ -7,17 +7,13 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Matrix
 import android.net.Uri
-import androidx.core.content.FileProvider
 import androidx.exifinterface.media.ExifInterface
 import java.io.File
 
 class PhotoStore(private val context: Context) {
     val directory = File(context.filesDir, "images").apply { mkdirs() }
     fun file(name: String?): File? = name?.takeIf { it.matches(Regex("[a-zA-Z0-9_-]{1,100}\\.jpg")) }?.let { File(directory, it) }
-    fun cameraUri(): Uri {
-        val dir = File(context.cacheDir, "camera").apply { mkdirs() }
-        return FileProvider.getUriForFile(context, "${context.packageName}.files", File(dir, "capture-${newId()}.jpg"))
-    }
+    fun newCapture(): File = File.createTempFile("capture-", ".jpg", context.cacheDir)
 
     /** Decode bounds first; copy pixels into private storage instead of retaining a temporary URI grant. */
     fun import(uri: Uri): String {

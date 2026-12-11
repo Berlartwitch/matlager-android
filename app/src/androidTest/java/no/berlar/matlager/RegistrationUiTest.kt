@@ -1,6 +1,17 @@
 package no.berlar.matlager
 
 import android.Manifest
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import androidx.lifecycle.ViewModelProvider
+import com.google.mlkit.vision.barcode.BarcodeScanning
+import com.google.mlkit.vision.common.InputImage
+import com.google.android.gms.tasks.Tasks
+import com.google.zxing.BarcodeFormat
+import com.google.zxing.oned.EAN13Writer
+import no.berlar.matlager.ui.MatlagerViewModel
+import no.berlar.matlager.ui.Page
+import java.util.concurrent.TimeUnit
 import android.os.ParcelFileDescriptor
 import androidx.compose.ui.test.*
 import androidx.core.view.WindowCompat
@@ -64,6 +75,82 @@ class RegistrationUiTest {
         screen.waitForIdle()
         ParcelFileDescriptor.AutoCloseInputStream(InstrumentationRegistry.getInstrumentation().uiAutomation
             .executeShellCommand("screencap -p /sdcard/$name.png")).use { it.readBytes() }
+    }
+
+    private fun scanProduct(code: String) {
+        screen.onNodeWithText("Legg til vare").performClick()
+        screen.onNodeWithText("Hold strekkoden foran kameraet").assertExists()
+        // Feed a deterministic EAN frame through the bundled reader and deliver the result
+        // at the same boundary as a live preview. The product photo uses the actual camera.
+        val bits = EAN13Writer().encode(code, BarcodeFormat.EAN_13, 640, 320)
+        val pixels = IntArray(bits.width * bits.height) { index ->
+            if (bits[index % bits.width, index / bits.width]) android.graphics.Color.BLACK else android.graphics.Color.WHITE
+        }
+        val frame = Bitmap.createBitmap(pixels, bits.width, bits.height, Bitmap.Config.ARGB_8888)
+        val reader = BarcodeScanning.getClient()
+        val scanned = try {
+            Tasks.await(reader.process(InputImage.fromBitmap(frame, 0)), 15, TimeUnit.SECONDS).single().rawValue
+        } finally { reader.close(); frame.recycle() }
+        assertEquals(code, scanned)
+        screen.runOnIdle {
+            val model = ViewModelProvider(screen.activity)[MatlagerViewModel::class.java]
+            assertTrue(model.page is Page.Scan)
+            assertTrue(model.acceptBarcode(requireNotNull(scanned), false))
+        }
+    }
+
+    private fun photographAndSave(code: String, name: String, chooseLocation: Boolean) {
+        hideKeyboard()
+        screen.onNodeWithText("Ta bilde").performScrollTo().performClick()
+        val shutter = screen.onNodeWithTag("photoShutter")
+        screen.waitUntil(20_000) {
+            screen.onAllNodes(hasTestTag("photoShutter") and isEnabled()).fetchSemanticsNodes().isNotEmpty()
+        }
+        shutter.performClick()
+        screen.waitUntil(30_000) { screen.onAllNodesWithText("Fjern bilde").fetchSemanticsNodes().isNotEmpty() }
+        screen.activityRule.scenario.recreate()
+        screen.onNodeWithText("Produktnavn").assertTextContains(name)
+        screen.onNodeWithText("Fjern bilde").assertExists()
+        if (chooseLocation) chooseShelf()
+        save()
+        waitForDetails()
+        val product = runBlocking { repo.dao.productByBarcode(code) }!!
+        assertEquals(name, product.name)
+        val photos = (screen.activity.application as MatlagerApplication).photos
+        val file = requireNotNull(photos.file(product.imageFile))
+        try {
+            val bitmap = requireNotNull(BitmapFactory.decodeFile(file.absolutePath))
+            assertTrue(bitmap.width in 1..1600 && bitmap.height in 1..1600)
+            bitmap.recycle()
+        } finally { file.delete() }
+    }
+
+    @Test fun photographedScanKeepsManuallyEnteredName() {
+        val code = "5901234123457"
+        val app = screen.activity.application
+        val previous = LookupChoice.read(app)
+        try {
+            LookupChoice.LOCAL.save(app)
+            scanProduct(code)
+            screen.onNodeWithText("Produktnavn").performTextInput("Egne batterier")
+            hideKeyboard()
+            screen.onNodeWithText("Ta bilde").performScrollTo().performClick()
+            screen.onNodeWithText("Avbryt").performClick()
+            screen.onNodeWithText("Produktnavn").assertTextContains("Egne batterier")
+            photographAndSave(code, "Egne batterier", true)
+        } finally { previous.save(app) }
+    }
+
+    @Test fun photographedScanKeepsAutomaticallyFilledName() {
+        val code = "5901234123457"
+        val name = "Kjente batterier"
+        runBlocking {
+            val shelf = repo.dao.snapshot().locations.single().id
+            repo.saveProductAndBatch(code, name, null, DateKind.BEST_BEFORE, shelf, null, 1, "")
+        }
+        scanProduct(code)
+        screen.onNodeWithText("Produktnavn").assertTextContains(name)
+        photographAndSave(code, name, false)
     }
 
     @Test fun unknownBarcodeOffersLocalEntryAndRemembersChoice() {

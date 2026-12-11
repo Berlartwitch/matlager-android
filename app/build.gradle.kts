@@ -12,15 +12,15 @@ android {
         applicationId = "no.berlar.matlager.app"
         minSdk = 26
         targetSdk = 36
-        versionCode = 10
-        versionName = "1.9.0"
+        versionCode = 11
+        versionName = "1.9.1"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
     buildTypes {
         debug {
-            applicationIdSuffix = ".test19"
+            applicationIdSuffix = ".test191"
             versionNameSuffix = "-test"
-            manifestPlaceholders["launcherName"] = "Matlager 1.9 test"
+            manifestPlaceholders["launcherName"] = "Matlager 1.9.1 test"
         }
         release {
             isMinifyEnabled = false
