@@ -1,12 +1,32 @@
-# Matlager 1.9 i Google Play
+# Matlager 1.9.1 i Google Play
 
 ## Når du oppretter appen
 
 Bruk **Matlager**, pakkenavn `no.berlar.matlager.app`, norsk bokmål og en offentlig e-postadresse du følger med på. Velg app og gratis hvis du vil tilby den gratis. Det er du som utvikler som godtar erklæringene. «Opprett app» oppretter oppføringen. Publisering skjer senere.
 
 1. **Programretningslinjer.** Les [reglene](https://play.google.com/about/developer-content-policy/) og bekreft bare det du kan stå inne for. Fullfør butikkoppføring, personvern, datasikkerhet, tilgang, målgruppe, reklame og aldersmerking før innsending til aktuell test eller publisering.
-2. **Play-appsignering.** Godta hvis du er enig i vilkårene. Ved første utgave kan Google opprette og forvalte appsigneringsnøkkelen. Last opp den signerte `Matlager-1.9.aab`. Oppbevar den separate opplastingsnøkkelen og passordet privat. Neste utgave beholder pakkenavnet og får høyere versjonskode enn 10.
+2. **Play-appsignering.** Godta hvis du er enig i vilkårene. Ved første utgave kan Google opprette og forvalte appsigneringsnøkkelen. Last opp den signerte `Matlager-1.9.1.aab`. Oppbevar den separate opplastingsnøkkelen og passordet privat. Versjon 1.9.1 bruker versjonskode 11 og samme opplastingsnøkkel som 1.9.0.
 3. **USAs eksportregler.** Matlager fører varebeholdning. Kryptering beskytter bare appens egne delingsmeldinger. Appen tilbyr verken generell filkryptering, fri meldingsutveksling, VPN eller et kryptografibibliotek for andre apper. [BIS, eksempel 4 og listen over lagerstyring](https://www.bis.gov/learn-support/encryption-controls/5a002-a.1-a.5) taler for at denne funksjonen faller utenfor de omtalte kontrollene. Dette er en vurdering av formålet, ingen formell klassifisering. Sjekk også distribusjonsland, sanksjoner, mottakere og sluttbruk. Ved tvil kan du be BIS om veiledning før du bekrefter. Se [Googles eksportveiledning](https://support.google.com/googleplay/android-developer/answer/113770).
+
+## Punktene i Play Console
+
+| Punkt | Hva du fyller ut for Matlager |
+| --- | --- |
+| Angi personvernregler | Kopier den offentlige adressen under **Personvern** nedenfor. |
+| Påloggingsinformasjon | Lageret åpnes uten konto. En delt gruppe krever godkjenning fra den som eier gruppa. Bruk den engelske teksten under **Tilgang for Google ved gjennomgang** for å forklare hvordan to testtelefoner får tilgang. |
+| Annonser | Velg **Nei**. |
+| Innholdsvurdering | Fyll ut spørreskjemaet for en vanlig bruksapp. Oppgi at godkjente gruppemedlemmer kan dele egne produktbilder, navn og notater privat med hverandre når det spørres om slikt innhold. |
+| Målgruppe | Velg alderen du faktisk lager og markedsfører appen for. Hvis målgruppen er voksne som holder styr på hjemmelageret, velg **18 år og eldre**. |
+| Datasikkerhet | Start med **Ja**. Se tabellen nedenfor for skanneren, valgfritt navnesøk og gruppedeling. |
+| Offentlige apper | Velg **Nei** på om appen er fra eller representerer en offentlig myndighet. |
+| Økonomifunksjoner | Velg **Ingen**. Å ta betalt for nedlasting gjør ikke lageroversikten til en finanstjeneste. |
+| Helse | Velg at appen **ikke har helsefunksjoner**. Den registrerer varer, antall og datoer. |
+| Appkategori og kontaktinformasjon | Velg **App → Hus og hjem**. Oppgi en offentlig e-postadresse du følger med på. Du kan også legge til GitHub som nettsted. |
+| Butikkoppføring | Bruk **Matlager** som navn. Kort og lang beskrivelse står nederst. Legg ved appikon, funksjonsgrafikk og skjermbilder fra appen. |
+| Opprett en selgerkonto | Sett opp betalingsprofilen hvis du skal ta betalt for appen. |
+| Angi prisen | Velg ønsket pris hvis du skal selge den. Når appen først er tilbudt gratis, krever Google et nytt pakkenavn for senere å ta betalt for nedlasting. |
+
+Googles veiledninger om [appinnhold](https://support.google.com/googleplay/android-developer/answer/9859455), [butikkoppføring og kontakt](https://support.google.com/googleplay/android-developer/answer/9859152) og [priser](https://support.google.com/googleplay/android-developer/answer/6334373).
 
 ## Personvern
 
